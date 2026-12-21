@@ -34,10 +34,12 @@ from pptx_workspace import (
     NATIVE_STRUCTURE_PATH,
     SOURCE_PPTX_PATH,
 )
+from project_management.image_policy import design_image_sources, image_source_allowed, quick_image_task_errors
 from project_management.spec_blocks import (
     TEMPLATE_SPEC_NAME_RE as _TEMPLATE_SPEC_NAME_RE,
     image_resource_rows,
     outline_mode,
+    project_information,
     split_spec_blocks,
     template_spec_paths as _template_spec_paths,
 )
@@ -9581,12 +9583,9 @@ class SVGQualityChecker:
                 )
         elif _CHECK_PPTX_STRUCTURED_PROJECT:
             self._check_pptx_structure_contract(dir_path, svg_files)
-        if (
-            not self.template_mode
-            and not self.quick_generate
-            and dir_path.is_dir()
-        ):
-            self._check_animation_config_contract(dir_path)
+        if not self.template_mode and dir_path.is_dir():
+            if not self.quick_generate:
+                self._check_animation_config_contract(dir_path)
             self._check_illustration_resource_contract(dir_path)
         if self.quick_generate and validate_slide_numbers is not None:
             project = self._resolve_project_path(dir_path)
@@ -10117,6 +10116,12 @@ class SVGQualityChecker:
     def _check_illustration_resource_contract(self, dir_path: Path) -> None:
         """Project-level planned-image and illustration resource checks."""
         project_path = self._resolve_project_path(dir_path)
+        if self.quick_generate:
+            if not self.partial_roster:
+                self._illustration_issues.extend(
+                    ('error', 'quick_image_task', error) for error in quick_image_task_errors(project_path)
+                )
+            return
         spec_path = project_path / 'design_spec.md'
         if not spec_path.exists():
             return
@@ -10131,11 +10136,15 @@ class SVGQualityChecker:
             ))
             return
 
-        current_contract = (
-            '<!-- ppt-master-schema: design-spec/v1 -->' in spec_text
-        )
+        info = project_information(spec_text)
+        current_contract = '<!-- ppt-master-schema: design-spec/v1 -->' in spec_text
         rows = self._extract_image_resource_rows(spec_text)
-        if not rows and not current_contract:
+        if not rows and not current_contract and 'Image Usage' not in info:
+            return
+        try:
+            sources = design_image_sources(info)
+        except ValueError as exc:
+            self._illustration_issues.append(('error', 'image_usage_invalid', str(exc)))
             return
 
         lock_entries, lock_error = self._load_project_lock_image_entries(
@@ -10153,6 +10162,13 @@ class SVGQualityChecker:
             if svg_references
             else set()
         )
+
+        if sources == ['none'] and (rows or all_svg_references or inline_image_counts):
+            self._illustration_issues.append((
+                'error', 'image_usage_conflict',
+                '§I Image Usage none forbids §VIII rows and image placements, including generated maps.',
+            ))
+            return
 
         sheet_rows = [
             row
@@ -10191,7 +10207,6 @@ class SVGQualityChecker:
 
         # Only a declared derivative or a validated placement can consume a Source.
         derived_parents = {self._row_derived_from(row) for row in rows}
-        binding_images = self._extract_binding_outline_images(spec_text)
         if current_contract:
             derived_parents.update(self._check_planned_image_closure(
                 rows,
@@ -10201,7 +10216,8 @@ class SVGQualityChecker:
                 svg_references,
                 inline_image_counts,
                 image_placements,
-                binding_images=binding_images,
+                binding_images=self._extract_binding_outline_images(spec_text, rows),
+                sources=sources,
             ))
         for row in rows:
             if self._row_type(row).lower() != 'source':
@@ -10270,11 +10286,20 @@ class SVGQualityChecker:
             return candidate
         return candidate.parent
 
-    @staticmethod
-    def _extract_binding_outline_images(spec_text: str) -> dict[int, set[str]]:
+    @classmethod
+    def _extract_binding_outline_images(
+        cls, spec_text: str, rows: list[dict[str, str]] | None = None,
+    ) -> dict[int, set[str]]:
         """Extract the mandatory filenames of each §IX slide independently."""
-        exts = '|'.join(re.escape(ext.lstrip('.')) for ext in sorted(IMAGE_EXTENSIONS))
-        file_re = re.compile(rf'(?:images/)?([\w.-]+\.(?:{exts}))\b', re.IGNORECASE)
+        if rows is None:
+            rows = cls._extract_image_resource_rows(spec_text)
+        names = {cls._row_filename(row) for row in rows} - {''}
+        if names:
+            choices = '|'.join(re.escape(name) for name in sorted(names, key=len, reverse=True))
+            file_re = re.compile(rf'(?<![\w.-])(?:images/)?({choices})(?![\w-]|\.\w)')
+        else:
+            exts = '|'.join(re.escape(ext.lstrip('.')) for ext in sorted(IMAGE_EXTENSIONS))
+            file_re = re.compile(rf'(?:images/)?([\w.-]+\.(?:{exts}))\b', re.IGNORECASE)
         binding_re = re.compile(
             r'^[ \t]*[-*+][ \t]+(?:\*\*|__)?Images?[ \t]*\(binding\)(?:\*\*|__)?[ \t]*[:：](.+)$',
             re.IGNORECASE | re.MULTILINE,
@@ -10748,6 +10773,7 @@ class SVGQualityChecker:
         image_placements: Dict[str, List[_ImagePlacement]],
         *,
         binding_images: dict[int, set[str]] | None = None,
+        sources: list[str] | None = None,
     ) -> set[str]:
         """Close planned images and return parents consumed by unplanned derivatives."""
         project_root = project_path.resolve()
@@ -10782,6 +10808,11 @@ class SVGQualityChecker:
             acquire = self._row_acquire(row)
             status = self._row_status(row)
             crop = self._row_crop(row)
+            if sources is not None and not image_source_allowed(acquire, sources):
+                self._illustration_issues.append((
+                    'error', 'image_usage_conflict',
+                    f"{filename}: Acquire Via {acquire} conflicts with §I Image Usage {', '.join(sources)}.",
+                ))
             filename_is_bare = bool(filename) and (
                 filename not in {'.', '..'}
                 and '/' not in filename
@@ -10888,6 +10919,12 @@ class SVGQualityChecker:
         geo_maps = self._placed_geo_maps(
             project_root, planned, lock_entries, referenced_paths,
         )
+        if sources is not None and not image_source_allowed('script', sources):
+            for filename in sorted(geo_maps):
+                self._illustration_issues.append((
+                    'error', 'image_usage_conflict',
+                    f"{filename}: geo_map.py requires provided or unrestricted Image Usage.",
+                ))
         used_parents = {item['derived_from'] for item in derivatives.values()}
 
         for filename, row in rows_by_filename.items():
