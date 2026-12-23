@@ -83,11 +83,26 @@ python -c "import pptx; import fitz; print('All core dependencies OK')"
 
 ## Step 5 — Run a Minimal Example
 
-Open the `ppt-master` folder in an agent-capable AI tool (Claude Code, Codex, Cursor, a VS Code agent, etc.) and type in the chat:
+Steps 1–4 set up Python and the project files. Next, point your AI agent at this folder:
+
+1. **Open or add the project folder in an agent-capable AI tool** (Claude Code, Codex, Cursor, a VS Code agent, DeepSeek Harness / DSH, or any other tool that can read/write local files and run shell commands):
+   - IDE / desktop apps: use **Open Folder** or **Add Workspace** and select your `ppt-master` folder;
+   - CLI agents: `cd` into the folder before launching.
+   - **Check the folder level**: the folder you open should directly contain `AGENTS.md`, `requirements.txt`, and `skills/` (if a ZIP extracted an extra wrapper such as `ppt-master\ppt-master-main\`, select the inner folder that actually contains `AGENTS.md`).
+
+2. **Start a new chat and send the test prompt**:
 
 ```
 Make a 3-slide test deck about "Hello World" with a cover, a content slide, and a closing slide.
 ```
+
+> **If the agent does not automatically follow the PPT Master workflow** (for example on a first run in DSH or another host that has not auto-discovered `skills/ppt-master/SKILL.md`), send this explicit starter prompt instead:
+>
+> ```
+> Read AGENTS.md and skills/ppt-master/SKILL.md in the current folder first, then follow the PPT Master workflow to make a 3-slide test deck about "Hello World" (cover, content slide, closing slide) using the local Python where dependencies are installed.
+> ```
+>
+> To register PPT Master as a global skill in DSH or similar hosts so it works from any workspace, see [FAQ: Using PPT Master in DSH and similar desktop / web agents](./faq.md#q-how-do-i-use-ppt-master-in-desktop--web-agents-such-as-deepseek-harness-dsh).
 
 [Quick Mode](./getting-started.md#quick-mode) runs by default and goes directly to authoring and export. To try [Guided Mode](./getting-started.md#guided-mode), ask to review the outline or choose a design first.
 
@@ -203,6 +218,14 @@ python3 -c "import pptx; print('OK:', pptx.__version__)"
 ```
 
 > **Why this happens**: Windows may have a Microsoft Store "stub" for `python3.exe` (which installs a separate Python if clicked) alongside a real Python you installed from python.org. The SKILL.md and CLAUDE.md scripts use `python3`, so both must share the same packages. The safest fix is: install with the *exact* interpreter the scripts run (`python3 -m pip install ...`) — never bare `pip`, and never assume `python` and `python3` resolve to the same install.
+
+**Cause C — Step 4 passes in PowerShell, but the AI tool still reports missing packages.** Some desktop agents (such as DSH Desktop) bundle their own Python instead of using the one from Step 3. Run this in the PowerShell where Step 4 passed:
+
+```powershell
+python -c "import sys; print(sys.executable)"
+```
+
+Then tell the agent: `Run all PPT Master scripts with this Python interpreter: <paste the full python.exe path>`.
 
 ### `import fitz` fails
 
