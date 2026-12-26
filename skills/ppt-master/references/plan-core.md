@@ -1,8 +1,10 @@
 # Planning Core
 
-[Quick Mode](../workflows/profiles/quick-generate.md) §2 keeps decisions in context. In Guided Mode Step 4, the [Strategist](./strategist.md) records restrictions in `design_spec.md` and runs `compile-lock` to derive `spec_lock.md`.
+Both Generate routes think through all ten `design_spec` dimensions before asset acquisition or slide authoring, while treating first-pass open thinking as a mutable **Reference** that may evolve on canvas:
+- [Quick Mode](../workflows/profiles/quick-generate.md) §2 executes this full planning pass silently in active context without writing `design_spec.md`/`spec_lock.md` or pausing.
+- [Guided Mode](../workflows/generate-pptx.md) Step 4 adds interactive confirmation and writes the full 10-section `design_spec.md` ([Strategist](./strategist.md)), marking AI-proposed open sections/subsections `(Reference)` so `compile-lock` locks **only** explicit user/template restrictions, `§VIII` prepared assets, `## Forbidden (user)`, and `§IX` when a planned outline is active.
 
-Honor source facts, prepared resources and explicit restrictions. With a planned outline, content, `Relationships`, roster and rhythm bind. Macro `Composition`, motif and pattern hints remain flexible References unless marked `(binding)`.
+Honor source facts, prepared resources and explicit restrictions. With a `planned` outline, §IX content, `Relationships`, roster and rhythm bind; under `unrestricted` or `(Reference)` sections, initial choices stay starting blueprints that Executor adapts freely on canvas without upstream repair. Macro `Composition`, motif and pattern hints remain flexible References unless marked `(binding)`.
 
 ## 1. Communication Contract
 

@@ -33,6 +33,7 @@ from .paths import (
 )
 from .spec_blocks import (
     field_rows,
+    is_reference_heading,
     markdown_headings,
     page_count_bounds,
     project_information,
@@ -893,7 +894,12 @@ def _validate_page_count(value: str, mode: str) -> int | None:
     return page_count_bounds(value)[1]
 
 
-def _unrestricted_conflicts(fields: dict[str, str], text: str) -> list[str]:
+def _unrestricted_conflicts(
+    fields: dict[str, str],
+    text: str,
+    *,
+    reference_outline: bool = False,
+) -> list[str]:
     """Identify planning decisions which require an explicit page roster."""
     conflicts = []
     for key, value in fields.items():
@@ -911,8 +917,10 @@ def _unrestricted_conflicts(fields: dict[str, str], text: str) -> list[str]:
         conflicts.append("structured mappings")
     if re.search(r"(?im)^-[ \t]+(?:mode:[ \t]+structured|template_reuse_scope:[ \t]+mirror)\s*$", text):
         conflicts.append("structured template")
-    if any(re.match(r"^#{3,6}\s+Slide\s+(?:\d+|NN)\b", line.strip(), re.I)
-           for _, _, line in markdown_headings(text)):
+    if not reference_outline and any(
+        re.match(r"^#{3,6}\s+Slide\s+(?:\d+|NN)\b", line.strip(), re.I)
+        for _, _, line in markdown_headings(text)
+    ):
         conflicts.append("Slide blocks")
     return conflicts
 
@@ -958,17 +966,30 @@ def _validate_slides(
         errors.append(f"{prefix}Required Coverage must contain at most three sentences")
 
     outline = matched.get(str(slide_contract["section"]))
+    outline_is_reference = outline is not None and is_reference_heading(str(outline["heading"]))
     body = str(outline["body"]).strip() if outline else ""
     if mode == "unrestricted":
-        conflicts = _unrestricted_conflicts(info, text)
+        conflicts = _unrestricted_conflicts(info, text, reference_outline=outline_is_reference)
         if conflicts:
             errors.append(f"{prefix}Outline Mode unrestricted conflicts with {', '.join(conflicts)}; use planned")
-        if body and not re.fullmatch(r"-[ \t]+(?:\*\*)?Outline Mode(?:\*\*)?[ \t]*:[ \t]*unrestricted", body):
-            errors.append(f"{prefix}leave §IX empty or declare only Outline Mode: unrestricted")
+        if (
+            not outline_is_reference
+            and body
+            and not re.fullmatch(r"-[ \t]+(?:\*\*)?Outline Mode(?:\*\*)?[ \t]*:[ \t]*unrestricted", body)
+        ):
+            errors.append(
+                f"{prefix}leave §IX empty, mark it '## IX. Content Outline (Reference)', "
+                "or declare only Outline Mode: unrestricted"
+            )
         return errors
 
     if outline is None:
         return errors + [f"{prefix}missing section 'content_outline' (§IX is required for planned)"]
+    if outline_is_reference:
+        errors.append(
+            f"{prefix}§IX cannot use (Reference) when Outline Mode is planned; "
+            "remove (Reference) or set Outline Mode: unrestricted"
+        )
     if dict(field_rows(body)).get("Outline Mode") == "unrestricted":
         errors.append(f"{prefix}§IX Outline Mode conflicts with planned §I")
     slides = [block for block in split_spec_blocks(text).blocks if block.kind == "slide"]

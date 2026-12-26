@@ -35,9 +35,11 @@ from .project_specs import (
 from .spec_blocks import (
     field_rows,
     image_resource_rows,
+    is_reference_heading,
     outline_mode,
     project_information,
     split_spec_blocks,
+    strip_reference_subsections,
     table_rows,
 )
 
@@ -296,12 +298,17 @@ def render_lock(design: str, project: Path) -> str:
     info = project_information(design)
     sections = {}
     slides = {}
+    reference_sections: set[str] = set()
     for block in split_spec_blocks(design).blocks:
         body = design[block.start:block.end]
         if block.kind == "slide":
-            slides["P" + block.key.removeprefix("slide:")] = _fields(body)
-        elif block.kind == "section":
-            sections[block.section] = body
+            if "IX" not in reference_sections:
+                slides["P" + block.key.removeprefix("slide:")] = _fields(body)
+        elif block.kind in ("section", "outline"):
+            if is_reference_heading(block.title):
+                reference_sections.add(block.section)
+            else:
+                sections[block.section] = body
 
     canvas = _fields(sections.get("II", ""))
     if not canvas.get("format"):
@@ -317,12 +324,12 @@ def render_lock(design: str, project: Path) -> str:
         "canvas": {"viewBox": viewbox.canonical, "format": canvas["format"]},
         "communication": _communication(info),
         "project": {"outline_mode": outline_mode(design), "page_count": info.get("Page Count", "")},
-        **_theme(sections.get("III", "")),
-        "typography": _typography(sections.get("IV", "")),
-        "icons": _icons(sections.get("VI", "")),
+        **_theme(strip_reference_subsections(sections.get("III", ""))),
+        "typography": _typography(strip_reference_subsections(sections.get("IV", ""))),
+        "icons": _icons(strip_reference_subsections(sections.get("VI", ""))),
         "images": _images(sections.get("VIII", ""), design_image_sources(info)),
         "page_rhythm": rhythm,
-        "page_visualizations": _visualizations(sections.get("VII", "")),
+        "page_visualizations": _visualizations(strip_reference_subsections(sections.get("VII", ""))),
         **_structure(sections, slides, project),
     }
     lines = ["<!-- ppt-master-schema: spec-lock/v1 -->", "# Execution Lock"]

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 
-from project_management.spec_blocks import outline_mode
+from project_management.spec_blocks import is_reference_heading, outline_mode
 
 from ..drawingml.utils import svg_hidden_reason
 from .marker_common import _load_payload
@@ -312,9 +312,11 @@ def _parse_native_ready_rhs(
 
 
 def _outline_slides(spec_text: str) -> Iterator[tuple[int, list[str]]]:
-    """Yield numbered Slide blocks within §IX only."""
+    """Yield numbered Slide blocks within a planned (non-Reference) §IX only."""
+    if outline_mode(spec_text) == "unrestricted":
+        return
     outline_match = _OUTLINE_SECTION_RE.search(spec_text)
-    if outline_match is None:
+    if outline_match is None or is_reference_heading(outline_match.group(0)):
         return
     next_section = re.search(
         r"^##[ \t]+",
@@ -621,6 +623,9 @@ def reconcile_design_spec_native_ready(
         # must have exactly one counterpart across the entire slide.
         files_by_slide.setdefault(slide_num, []).append(svg_path.name)
         markers_by_slide.setdefault(slide_num, []).extend(markers)
+
+    if unrestricted:
+        return errors
 
     for slide_num, decl in sorted(by_slide.items()):
         yes_keys: list[str] = decl["yes_keys"]

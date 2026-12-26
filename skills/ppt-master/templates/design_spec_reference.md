@@ -2,13 +2,13 @@
 
 Single source of truth for Guided Mode projects (`<!-- ppt-master-schema: design-spec/v1 -->`). [`schemas/design_spec.schema.json`](./schemas/design_spec.schema.json) owns enforced grammar.
 
-**Core principle — write only what is restricted**: confirmation separates **restricted** decisions (explicitly fixed by the user or a hard template/delivery contract) from **unrestricted** dimensions (`unrestricted`). Write **only** the minimal project/canvas/asset baseline plus explicitly restricted sections — **omit every unrestricted section** (`§III`–`§VII`, `§IX`, `§X`) instead of inventing fake locks. Never hand-write `spec_lock.md`: run `python3 ${SKILL_DIR}/scripts/project_manager.py compile-lock <project_path>` after writing (or refining) `design_spec.md` to derive `spec_lock.md` deterministically.
+**Core principle — full planning visibility without fake locks**: confirmation separates **restricted** decisions (explicitly fixed by the user, `reference_doc`, or a hard template/delivery contract) from **unrestricted** dimensions (`unrestricted`). Write the full 10-section `design_spec.md` so the deck's visual system, layout posture, asset kit, and outline are deeply thought through before authoring, while tagging every AI-proposed open section or subsection **` (Reference)`** (e.g., `## III. Visual Theme (Reference)`, `### Theme Style (Reference)`, `## IX. Content Outline (Reference)`). `compile-lock` skips every `(Reference)` section and subsection so **only** explicitly restricted items compile into `spec_lock.md` (omitting an unrestricted section completely also remains valid). Never hand-write `spec_lock.md`: run `python3 ${SKILL_DIR}/scripts/project_manager.py compile-lock <project_path>` after writing (or refining) `design_spec.md` to derive `spec_lock.md` deterministically.
 
-## 1. Two Outline Modes & Partial Restrictions
+## 1. Two Outline Modes, `(Reference)` Sections & Partial Restrictions
 
-- **`Outline Mode: unrestricted` (default for ordinary runs)**: omit `§IX Content Outline` (or keep it empty) and let Executor organize slides directly from `sources/` + `Required Coverage`. `Page Count` may be an exact integer (`16`), a range (`14-18`), or `unrestricted`.
-- **`Outline Mode: planned` (required for `refine_spec: true`, Beautify 1:1, `structured`/`mirror` templates, pre-SVG video narration, or explicit per-slide mandates)**: write `§IX Content Outline` covering `Slide 01..NN` contiguously (`Page Count` exact integer `N`) at the confirmed `design_spec_depth` (`brief` = compact 4–5 bullets/slide with all facts intact; `complete` = full usable wording).
-- **Partial visual restrictions**: if the user chose **Unrestricted** (`unrestricted`) and customized only one dimension (for example, only `Color Scheme`), write only that subsection (`### Color Scheme`) and omit the other unrestricted visual sections (`Mode`, `Visual style`, `§IV Typography`, `§V Layout`, `§VI Icons`). `compile-lock` locks only what is written; `svg_to_pptx.py` auto-derives PowerPoint theme colors and fonts from finished SVGs for any unrestricted visual dimension.
+- **`Outline Mode: unrestricted` (default for ordinary runs)**: write a mutable working outline under `## IX. Content Outline (Reference)` (or omit `§IX` completely) so Strategist thinks through narrative arc, rhythm, and macro compositions without locking the roster — Executor adapts slide count, splits, order, and compositions freely on canvas from `sources/` + `Required Coverage`. `Page Count` may be an exact integer (`16`), a range (`14-18`), or `unrestricted`. Bare `## IX. Content Outline` (without `(Reference)`) with Slide blocks is rejected under `Outline Mode: unrestricted`.
+- **`Outline Mode: planned` (required for `refine_spec: true`, Beautify 1:1, `structured`/`mirror` templates, pre-SVG video narration, or explicit per-slide mandates)**: write `## IX. Content Outline` (never `(Reference)`) covering `Slide 01..NN` contiguously (`Page Count` exact integer `N`) at the confirmed `design_spec_depth` (`brief` = compact 4–5 bullets/slide with all facts intact; `complete` = full usable wording).
+- **Partial visual restrictions & mixed `(Reference)` subsections**: when the user left most visual dimensions **Unrestricted** (`unrestricted`) and restricted only one (for example, `Color Scheme`), write the full section under `## III. Visual Theme` with `### Color Scheme` untagged (locked!) and `### Theme Style (Reference)` + `### AI Image Strategy (Reference)` tagged `(Reference)` — or omit the open subsections. `compile-lock` locks **only** non-`(Reference)` sections and subsections; `svg_to_pptx.py` auto-derives PowerPoint theme colors and fonts from finished SVGs for any unlocked dimension.
 
 **Mandatory**: first non-empty line is `<!-- ppt-master-schema: design-spec/v1 -->`, then `# <Project Name> - Design Spec`. Never leave `[fill...]` placeholders or patch scaffolds.
 
@@ -56,14 +56,16 @@ Single source of truth for Guided Mode projects (`<!-- ppt-master-schema: design
 
 - When the user provided a reference document in Stage 1 (`reference_doc`), record its concrete constraints inside the relevant §I/§III–§VI/## Forbidden fields (never invent unstated locks); when `image_usage` stayed `unrestricted`, omit artificial source bans and list only supplied `user` files (plus any planned upfront `ai`/`web`/`slice` acquisitions) in `§VIII` so Executor may combine local photos, web images, AI images, and local maps freely.
 
-## 3. Conditional Restricted Sections (Write ONLY When Restricted)
+## 3. Sections `§III`–`§X` & `## Forbidden` (Locked vs `(Reference)`)
 
-### §III. Visual Theme (omit entirely if unrestricted; write only locked subsections)
+Append ` (Reference)` to any section heading (`§III`–`§VII`, `§IX` under `Outline Mode: unrestricted`, `§X`) or H3 subsection heading (`### Theme Style (Reference)`, `### Color Scheme (Reference)`, `### AI Image Strategy (Reference)`, `### Font Size Hierarchy (Reference)`) that holds an AI-authored starting blueprint rather than an explicit user/template restriction; `compile-lock` skips every `(Reference)` section and subsection cleanly.
+
+### §III. Visual Theme [or `## III. Visual Theme (Reference)`]
 
 ```markdown
 ## III. Visual Theme
 
-### Theme Style
+### Theme Style (Reference)
 - **Mode**: <preset or custom>
 - **Visual style**: <preset or custom>
 
@@ -81,9 +83,9 @@ Single source of truth for Guided Mode projects (`<!-- ppt-master-schema: design
 ```
 
 - Custom directions add `Mode References`/`Mode Behavior` or `Visual Style References`/`Visual Style Behavior` (never write geometry or carrier bans).
-- Whenever `image_strategy` is restricted (a named preset ID or `custom`, even before §VIII lists `ai` rows) or §VIII has `Acquire Via: ai` with restricted rendering, add `### AI Image Strategy` (`- **Image Rendering**: <preset-id | custom>`, plus `Image Rendering Behavior`/`References` for `custom`).
+- Whenever `image_strategy` is restricted (a named preset ID or `custom`, even before §VIII lists `ai` rows) or §VIII has `Acquire Via: ai` with restricted rendering, add `### AI Image Strategy` (`- **Image Rendering**: <preset-id | custom>`, plus `Image Rendering Behavior`/`References` for `custom`); when open, label it `### AI Image Strategy (Reference)`.
 
-### §IV. Typography System (omit if unrestricted)
+### §IV. Typography System [or `## IV. Typography System (Reference)`]
 
 ```markdown
 ## IV. Typography System
@@ -99,19 +101,19 @@ Single source of truth for Guided Mode projects (`<!-- ppt-master-schema: design
 | Annotation | 18 |
 ```
 
-### §V. Layout Principles & §VI. Icon Usage Specification (omit if unrestricted)
+### §V. Layout Principles & §VI. Icon Usage Specification [or `(Reference)`]
 
-- **§V**: optional macro hierarchy/spacing posture (no non-binding coordinates or corner radii).
-- **§VI**: `- **Primary bundled library**: <lib|none>` (+ `- **Stroke Width**: 1.5|2|3` for `tabler-outline`) and 2-column free pool `| Icon Path | Meaning |` (never assign icons to slide numbers). When §VI is unrestricted, Executor picks one bundled library and syncs a cohesive pool via `icon_sync.py` in Step 6.
+- **§V**: macro spatial/whitespace posture and surface temperament (no non-binding coordinates, corner radii, or defensive box rules); mark `## V. Layout Principles (Reference)` unless restricted.
+- **§VI**: `- **Primary bundled library**: <lib|none>` (+ `- **Stroke Width**: 1.5|2|3` for `tabler-outline`) and 2-column free pool `| Icon Path | Meaning |` (never assign icons to slide numbers). Mark `## VI. Icon Usage Specification (Reference)` when unrestricted so Executor may adopt or adapt the library and sync via `icon_sync.py` in Step 6.
 
 ### §VII. Visualization Reference List & §VIII. Image Resource List
 
-- **§VII** (omit if empty): `| Page | Family | Template | Usage |` (≤1 `chart|table` ref/page; Executor may also author native charts/tables on the fly).
-- **§VIII** (free reusable asset pool; omit if `image_usage: none`): 5-column table `| Filename | Content | Crop Policy | Acquire Via | Status |` — **never lock `user` photos to slides** and **never copy `Dimensions`/`Ratio` from `image_analysis.csv`**. Add `Reference` (self-contained aspect/focal/composition when `Outline Mode: unrestricted`), `Type` (`Source`/`Illustration Sheet`), `page_role`, `text_policy` only when `ai`/`web`/`script`/`slice`/derived rows need them.
+- **§VII** (omit if empty; mark `(Reference)` unless restricted): `| Page | Family | Template | Usage |` (≤1 `chart|table` ref/page; Executor may also author native charts/tables on the fly).
+- **§VIII** (never `(Reference)`; free reusable asset pool; omit if `image_usage: none`): 5-column table `| Filename | Content | Crop Policy | Acquire Via | Status |` — **never lock `user` photos to slides** and **never copy `Dimensions`/`Ratio` from `image_analysis.csv`**. Add `Reference` (self-contained aspect/focal/composition when `Outline Mode: unrestricted`), `Type` (`Source`/`Illustration Sheet`), `page_role`, `text_policy` only when `ai`/`web`/`script`/`slice`/derived rows need them.
 
-### §IX. Content Outline (`Outline Mode: planned` ONLY — omit when `unrestricted`)
+### §IX. Content Outline (`planned`) or `## IX. Content Outline (Reference)` (`unrestricted`)
 
-One ordered `#### Slide NN - <Title>` block per slide covering `01..Page Count` contiguously (no duplicates):
+Under `Outline Mode: planned`, use `## IX. Content Outline` with one ordered `#### Slide NN - <Title>` block per slide covering `01..Page Count` contiguously (no duplicates). Under `Outline Mode: unrestricted`, use `## IX. Content Outline (Reference)` for a mutable starting slide blueprint (or omit `§IX`):
 
 ```markdown
 ## IX. Content Outline
@@ -132,5 +134,5 @@ Optional per-slide fields (only when needed): `Cover impact` (P01), `Prototype` 
 
 ### §X. Speaker Notes & `## Forbidden` (optional)
 
-- **§X**: omit unless recording pre-SVG verbatim narration rules (`preserve verbatim`); otherwise `§I` `Speaker Notes` carries the switch.
+- **§X**: use `## X. Speaker Notes Plan (Reference)` for open tone/division guidance, or `## X. Speaker Notes Requirements` when recording pre-SVG verbatim narration rules (`preserve verbatim`); otherwise `§I` `Speaker Notes` carries the switch.
 - **`## Forbidden`**: list any explicit verbatim user prohibitions ending with `(user)` (e.g., `- No drop shadows (user)`); `compile-lock` merges them with the SVG technical baseline into `spec_lock.md`.

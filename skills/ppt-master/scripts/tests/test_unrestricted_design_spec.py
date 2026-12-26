@@ -1130,3 +1130,150 @@ Wide margins.
                 with self.assertRaises(ValueError):
                     compile_lock(self.project)
                 self.assertEqual(self.target.read_bytes(), b"prior lock")
+
+
+class ReferenceSectionLockTests(unittest.TestCase):
+    """Full 10-section Reference planning never leaks fake locks into spec_lock.md."""
+
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.project = Path(temp.name) / "reference_plan_ppt169_20261226"
+        (self.project / "svg_output").mkdir(parents=True)
+        (self.project / "svg_output" / "01_cover.svg").write_text(PAGE, encoding="utf-8")
+        self.design = self.project / "design_spec.md"
+        self.lock = self.project / "spec_lock.md"
+
+    def test_full_reference_spec_compiles_without_fake_locks(self) -> None:
+        from svg_to_pptx.native_objects.marker_status import (
+            design_spec_missing_native_ready_warnings,
+            reconcile_design_spec_native_ready,
+        )
+
+        full_ref = MINIMAL + """
+## III. Visual Theme (Reference)
+### Theme Style
+- **Mode**: briefing
+- **Visual style**: editorial
+### Color Scheme
+| Role | HEX | Purpose |
+| --- | --- | --- |
+| Background | #F4F6EE | Canvas |
+| Accent | #A64620 | Highlight |
+### AI Image Strategy
+- **Image Rendering**: flat
+
+## IV. Typography System (Reference)
+- **Title stack**: Georgia, serif
+- **Body stack**: Arial, sans-serif
+| Purpose | Anchor Size (px) |
+| --- | ---: |
+| Page title | 40 |
+| Body | 22 |
+
+## V. Layout Principles (Reference)
+Open two-column editorial spreads with crisp horizontal rules and generous whitespace.
+
+## VI. Icon Usage Specification (Reference)
+- **Primary bundled library**: tabler-outline
+- **Stroke Width**: 2
+| Icon Path | Meaning |
+| --- | --- |
+| tabler-outline/chart-bar | Metrics |
+
+## VII. Visualization Reference List (Reference)
+| Page | Family | Template | Usage |
+| --- | --- | --- | --- |
+| P02 | chart | line_chart | Trend |
+
+## IX. Content Outline (Reference)
+### Part 1: Opening
+#### Slide 01 - Cover
+- **Audience move**: Notice the central finding immediately.
+- **Relationships**: none
+- **Rhythm**: anchor
+- **Composition**: Asymmetric editorial cover with open ground.
+
+#### Slide 02 - Evidence
+- **Audience move**: Compare key drivers across groups.
+- **Relationships**: contrast
+- **Rhythm**: dense
+- **Visualization**: Line chart comparing baseline and 2026 cohorts.
+
+## X. Speaker Notes Plan (Reference)
+Keep spoken transitions concise and move supporting footnotes into speaker notes.
+"""
+        self.design.write_text(full_ref, encoding="utf-8")
+        receipt = compile_lock(self.project)
+        self.assertEqual(receipt["outline_mode"], "unrestricted")
+        self.assertEqual(
+            set(receipt["locked"]),
+            {"canvas", "communication", "project", "pptx_structure", "forbidden"},
+        )
+        for optional in ("mode", "visual_style", "colors", "typography", "icons", "page_rhythm", "page_visualizations"):
+            self.assertIn(optional, receipt["unrestricted"])
+        lock = parse_spec_lock(self.lock)
+        self.assertNotIn("colors", lock)
+        self.assertNotIn("typography", lock)
+        self.assertNotIn("icons", lock)
+        self.assertNotIn("page_rhythm", lock)
+        self.assertNotIn("page_visualizations", lock)
+        self.assertEqual(validate_project_artifacts(self.project), ([], []))
+        self.assertEqual(design_spec_missing_native_ready_warnings(full_ref), [])
+        self.assertEqual(
+            reconcile_design_spec_native_ready(full_ref, [self.project / "svg_output" / "01_cover.svg"]),
+            [],
+        )
+        _cli("svg_quality_checker.py", self.project, "--canonical-authoring", "--stage", "final", "--receipt", "json")
+        _cli("svg_to_pptx.py", self.project)
+        self.assertEqual(len(list((self.project / "exports").glob("*.pptx"))), 1)
+
+    def test_mixed_locked_and_reference_subsections_compile_only_locked(self) -> None:
+        mixed = MINIMAL + """
+## III. Visual Theme
+### Theme Style (Reference)
+- **Mode**: briefing
+- **Visual style**: editorial
+#### Working notes
+Keep surfaces light and unboxed.
+
+### Color Scheme
+| Role | HEX | Purpose |
+| --- | --- | --- |
+| Background | #F4F6EE | Primary canvas |
+| Accent | #A64620 | Brand accent |
+
+### AI Image Strategy (Reference)
+- **Image Rendering**: watercolor
+
+## IV. Typography System
+- **Title stack**: Georgia, serif
+
+### Font Size Hierarchy (Reference)
+| Purpose | Anchor Size (px) |
+| --- | ---: |
+| Page title | 44 |
+| Body | 22 |
+"""
+        self.design.write_text(mixed, encoding="utf-8")
+        receipt = compile_lock(self.project)
+        lock = parse_spec_lock(self.lock)
+        self.assertEqual(lock["colors"], {"bg": "#F4F6EE", "accent": "#A64620"})
+        self.assertEqual(lock["typography"], {"title_family": "Georgia, serif"})
+        self.assertNotIn("mode", lock)
+        self.assertNotIn("visual_style", lock)
+        self.assertIn("mode", receipt["unrestricted"])
+        self.assertIn("visual_style", receipt["unrestricted"])
+        self.assertEqual(validate_project_artifacts(self.project), ([], []))
+
+    def test_planned_outline_rejects_reference_heading_and_unrestricted_rejects_bare_outline(self) -> None:
+        planned_ref = PLANNED.replace("## IX. Content Outline", "## IX. Content Outline (Reference)")
+        errors = validate_markdown_text(planned_ref, SCHEMA_DIR / "design_spec.schema.json", markdown_path=self.design)
+        self.assertTrue(any("(Reference)" in err for err in errors), errors)
+        self.design.write_text(planned_ref, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, r"\(Reference\)"):
+            compile_lock(self.project)
+
+        bare_unrestricted = MINIMAL + OUTLINE
+        errors = validate_markdown_text(bare_unrestricted, SCHEMA_DIR / "design_spec.schema.json", markdown_path=self.design)
+        self.assertTrue(errors)

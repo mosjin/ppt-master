@@ -28,8 +28,10 @@ SLIDE_HEADING_RE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 _HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*)|[ \t]*)$")
+_SUBHEADING_RE = re.compile(r"^ {0,3}(#{3,6})[ \t]+(.+?)[ \t]*$")
 _FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _SECTION_RE = re.compile(r"^([IVXLCDM]+)\.(?:[ \t]|$)", re.IGNORECASE)
+_REFERENCE_HEADING_RE = re.compile(r"\(reference\)[ \t]*$", re.IGNORECASE)
 _TRAILING_SPACE_RE = re.compile(r"[ \t\r\n]*$")
 
 
@@ -186,6 +188,29 @@ def project_information(text: str) -> dict[str, str]:
 def outline_mode(text: str) -> str:
     """Keep historical projects on the planned outline contract."""
     return project_information(text).get("Outline Mode", "planned")
+
+
+def is_reference_heading(line: str) -> bool:
+    """Return whether a Markdown heading carries the non-binding (Reference) tag."""
+    return bool(_REFERENCE_HEADING_RE.search(line.strip()))
+
+
+def strip_reference_subsections(body: str) -> str:
+    """Drop H3–H6 (Reference) subsections so only locked subsections compile."""
+    kept: list[str] = []
+    skip_level: int | None = None
+    for _, line in markdown_lines(body):
+        match = _SUBHEADING_RE.match(line)
+        if match:
+            level = len(match[1])
+            if skip_level is not None and level <= skip_level:
+                skip_level = None
+            if skip_level is None and is_reference_heading(match[2]):
+                skip_level = level
+                continue
+        if skip_level is None:
+            kept.append(line)
+    return "\n".join(kept)
 
 
 def page_count_bounds(value: str) -> tuple[int, int | None]:
