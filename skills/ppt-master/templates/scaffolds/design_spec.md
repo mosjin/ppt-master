@@ -85,14 +85,16 @@ restrictions compile into `spec_lock.md`.
 | Filename | Content | Crop Policy | Acquire Via | Status |
 | --- | --- | --- | --- | --- |
 
-<!-- Binding outline when Outline Mode: planned; use `## IX. Content Outline (Reference)` for a mutable working outline when Outline Mode: unrestricted -->
-## IX. Content Outline
+Use the untagged heading for `Outline Mode: planned`. Keep Composition as a Reference in both modes.
+
+## IX. Content Outline (Reference)
 ### Part 1: [Section Title]
 
 #### Slide 01 - [Title]
 - **Audience move**: [fill]
 - **Relationships**: [fill or none]
 - **Rhythm**: anchor
+- **Composition**: [Reference — visual metaphor, focal evidence, reading path and quiet space]
 - **Title**: [fill]
 - **Core message**: [fill]
 - **Content**: [fill]

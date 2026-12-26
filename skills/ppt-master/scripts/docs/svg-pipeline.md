@@ -33,7 +33,11 @@ The `author` stage includes [`data_visual_svg.py batch`](./data-visual.md#batch-
 
 ## Inline expansion
 
-Run pending `expand <project_path>` commands in order before preview or checking.
+[`quick-verify`](project.md#verify-a-quick-or-guided-mode-draft) scans
+`svg_output/` once and runs only the expanders whose declaration attributes
+are present, in the order below. Comments and expanded provenance attributes
+do not trigger a rerun. For standalone checks or previews, run the pending
+`expand <project_path>` commands in this order first.
 
 | Script | Declaration |
 |---|---|
@@ -41,6 +45,7 @@ Run pending `expand <project_path>` commands in order before preview or checking
 | `shape_boolean_svg.py` | `data-pptx-boolean` |
 | `preset_shape_svg.py` | `data-pptx-preset` |
 | `mermaid_to_svg.py` | `data-pptx-mermaid` |
+| [`diagram_fragment_svg.py`](./diagram-fragment.md#inline-diagrams) | `data-pptx-diagram` |
 | `data_visual_svg.py` | `data-pptx-visual-spec` |
 
 [`shape_boolean_svg.py describe`](../shape_boolean_svg.py) prints operand examples
@@ -49,9 +54,18 @@ and an empty `<g>` carrying one painted `render-spec` object in local coordinate
 preserves group attributes and replaces the declaration with `data-pptx-boolean-expanded`.
 Use `render-spec --input -` for batches or clips.
 
-Component, Boolean and Mermaid expansion reject symlinks and preflight every selected page
-before digest-guarded atomic writes. Outstanding stubs block Live Preview,
-checking, finalization and native export.
+Component, Boolean, Mermaid and diagram expansion each reject symlinks and
+preflight the selection before digest-guarded atomic writes. A failed later
+step leaves earlier successful expansions in place. Outstanding stubs block
+Live Preview, checking, finalization and native export. `--skip-expand` skips
+automatic expansion and keeps validation active.
+
+Both hand-written pages and expanded diagrams can contain `<use data-icon="…"/>`.
+The checker validates project-local icons and the native converter
+[inlines them in memory](#embed_iconspy). Sync each required asset into
+`icons/` with [`icon_sync.py`](../icon_sync.py) before checking. Formula
+groups marked `data-pptx-replace-with="formula"` go directly to the
+[native formula compiler](#native-formula-compiler).
 
 ## Mermaid subset compiler (`mermaid_to_svg.py`)
 
@@ -119,7 +133,11 @@ Place an empty group in `svg_output/` at the intended paint order.
 
 ## Slide composition (`svg_slide.py`)
 
-Compose flat editable SVG slides from project-local Python scripts under `<project>/scripts/` (`build_slides.py` as CLI entry; single file for `≤5` slides, or `deck_common.py` + one per-slide module `slide_01.py`…`slide_NN.py` for `≥6` slides) with one bespoke function per slide (`slide_01_*()` … `slide_N_*()`). Run [`python3 scripts/svg_slide.py describe`](../svg_slide.py) for the compact API card.
+In both Generate modes, flat decks default to
+[hand-written native SVG](../../references/executor-base.md) in `svg_output/`.
+The optional Python helper `svg_slide.py` writes the same
+editable format. Run [`python3 scripts/svg_slide.py describe`](../svg_slide.py)
+for its API and keep any page-specific scripts in `<project>/scripts/`.
 
 - `Grid` and `Rect` compute 12-column layouts, weighted splits, insets, grids, and canvas-edge bleeds (`rect.bleed(grid.page, ("top", "right", "bottom"))` / `s.canvas`) without hand-computed XML coordinates or painted surfaces.
 - `Slide` manages root `<svg>`, solid/gradient/pattern `background(fill)` fills (`p:bg`), `bg_photo`, directional 7-stop translucent `scrim` (default `max_opacity=0.80`), gradients, shadows, `picture_fill(image, fit=...)`, `preset_layout(...)`, inline `diagram` (`diagram_fragment_svg.py` with automatic `<defs>` lifting), `formula` (direct OMML compilation, optional `href=`), and inline stubs for `chart`, `table`, `mermaid`, and `component(..., params=...)` (native objects accept optional `href=`).
@@ -1440,7 +1458,9 @@ Behavior:
 - Native export writes to a temporary file first and publishes the requested PPTX only after conversion succeeds. A failed conversion does not replace the main output file.
 - `--conversion-trace` without a path writes `validation/<output_stem>.trace.json`. `--conversion-trace <path>` respects the explicit destination; relative paths are resolved from the project root, so `exports/<name>.trace.json` remains available when intentionally requested.
 - Release exports in both modes (with or without `--quick-generate`) compute the exact SVG source fingerprint and refuse a missing, unreadable, unsupported, non-final, blocking, stale, or unverifiable final quality report before PPTX creation. A project without `validation/svg_quality_report.json` exits nonzero with the `not-provided` gate status; run the final checker against its current `svg_output/` first. An explicit non-`output` `--source` remains outside this release gate. Dangerous compatibility export also stays outside it even when reading the default `svg_output/`: it automatically writes a conversion trace, marks postflight `passed-with-warnings`, and records its normalization count; it never claims that the source passed the normal authoring quality gate.
-- The final quality report carries an informational `carrier_receipt` aggregate plus each page's `files[].info.carrier_receipt`: actual text/image/icon counts, SVG geometry, native preset names, marker use, native Chart/Table/Formula markers, largest image-frame share, effect use, and framing telemetry (`content_panels`, `stroked_panels`, `stroked_per_slide`, `repeated_panel_pages`, `nested_panels`, `enclosed_text_pct`, `shared_rules`, `edge_bleed_photos`, `functional_frames`). Framing metrics resolve full accumulated SVG transforms, read real producer attributes (`data-pptx-frame`, `data-pptx-start-shape-id`, `data-pptx-end-shape-id`), intersect `<clipPath>` bounds for `edge_bleed_photos`, require visible strokes for `shared_rules`, and exclude full-canvas backgrounds, native chart/table subtrees (including legacy `data-pptx-native` and images inside native subtrees), connector targets, link buttons, and any animation trigger groups explicitly supplied by the caller; `repeated_panel_groups` / `repeated_panel_pages` is an order-independent connected-component heuristic observation, not a rule or quota. `effects.inline_emphasis_runs` counts `<tspan>` elements inside `<text>` with no `x`/`y`/`dx`/`dy` that set `fill`, `font-weight`, `font-size`, `font-style`, `text-decoration`, or `letter-spacing`; `effects.gradient_uses` counts visible fill/stroke references that resolve to same-document linear/radial gradients; `effects.filter_uses` counts visible filter references that resolve to same-document filters; and `effects.text_effects` counts visible `<text>`/`<tspan>` elements with gradient/pattern paint, a filter, or a non-`none` stroke. Content inside `defs`, `clipPath`, `mask`, `pattern`, `marker`, or `symbol` is excluded. The terminal and `quick-verify` summary print only the compact aggregate. These facts never affect exit status, create coverage quotas, or score design; the active Generate profile compares them with its retained page decisions before export.
+- The final quality report carries an informational `carrier_receipt` aggregate plus each page's `files[].info.carrier_receipt`. It records text, images, icons, SVG geometry, native preset names, markers, native Chart/Table/Formula objects, largest image-frame share, effect use and [framing telemetry](#framing-telemetry).
+  - `effects.inline_emphasis_runs` counts `<tspan>` elements inside `<text>` with no `x`/`y`/`dx`/`dy` that set `fill`, `font-weight`, `font-size`, `font-style`, `text-decoration` or `letter-spacing`.
+  - `effects.gradient_uses` counts visible fill/stroke references to same-document linear or radial gradients. `effects.filter_uses` counts visible references to same-document filters. `effects.text_effects` counts visible `<text>`/`<tspan>` elements with gradient/pattern paint, a filter or a non-`none` stroke. Content inside `defs`, `clipPath`, `mask`, `pattern`, `marker` or `symbol` is excluded.
 - After publication, native export writes `validation/<output_stem>.report.json`. The report distinguishes authored Slides from internal Layout definitions, reruns ZIP integrity and published Slide-count checks, records slide/layout/master/notes part counts, labels relationship/structured/transition/animation validation as enforced at build time, links the final SVG quality report only when its SHA-256 source fingerprint matches the exact export inputs, and surfaces stale/unverified gates, unresolved template tokens, generic-only font stacks, and external image references. A matching final quality report with introduced warnings yields `passed-with-warnings` and a `quality_introduced_warnings=<N>` receipt instead of a clean `passed` claim.
 - By default, a successful command also prints a compact receipt instead of requiring a report read: `[POSTFLIGHT] status=<...> quality_gate=<...> slides=<N> warning_categories=<N>`, followed by one compact line per warning category and the `[PPTX]` / `[REPORT]` paths. Resource-warning lines carry counts; a non-passing quality gate carries its status. Routine agents use this receipt and do not load either complete validation JSON into model context. Full reports remain cold audit artifacts; failure investigation and explicit audits extract only the required fields. `--quiet` keeps suppressing successful-run output.
 - Before publishing structured template output, export reopens the temporary PPTX and validates the Slide → Layout → Master graph and registrations, Layout identity, placeholder identity, reusable bounds, and prompt/level-one sizes. A mismatch aborts publication. Flat release instead validates its single referenced Master/Layout shell and exact date/footer/slide-number hook roster before packaging.
@@ -1790,7 +1810,7 @@ object to stdout regardless of `--json`. It includes `stage`, `status`, `ok`,
 `mechanical_fix_cmd` (null if unavailable), non-blocking `typography`
 distribution telemetry (`total_visible_chars`, `p10_pt`, `p50_pt`, `p90_pt`,
 `pct_below_11pt`, `pct_below_12pt`, `smallest_slides`, `densest_slides`, `by_category`), and
-aggregate `carriers` (maps omit zero counts). `blocking` lists `file`, `rule`,
+aggregate `carriers` (maps omit zero counts except [framing page counts](#framing-telemetry)). `blocking` lists `file`, `rule`,
 `message`, `fix_hint` and `count` per distinct error (`[]` on success).
 
 `by_category` reports visible character share (`pct_chars`) and median point
@@ -1941,6 +1961,51 @@ It validates those paths dynamically against the locked registry and does not
 require an import-style carrier, preview wrapper, fingerprint, or a separate
 source-payload opt-in marker. Exact syntax remains owned by the linked
 standards rather than this pipeline overview.
+
+### Framing telemetry
+
+[`frame_density.py`](../svg_quality/frame_density.py) reports observations only.
+The counts never create warnings, errors, quotas or scores and have no effect on
+exit status. Each page's `files[].info.carrier_receipt.framing` records the
+following measurements in slide coordinates.
+
+- `page_role` reads root `data-pptx-page-role` and defaults to the empty string.
+- `top_header_y` is the transformed baseline of a visible, nonempty `<text>`
+  with effective `font-size` ≥24 px and its anchor in the top quarter of the
+  canvas. Largest font wins, then smallest transformed y, then smallest x.
+  A page without a candidate returns `null`.
+- `non_rect_visual` is true for an applied circle, ellipse, polygon, path or
+  rounded-rectangle clip, a Boolean declaration or expanded Boolean group,
+  or any edge-bleed photo. A painted `circle`, `ellipse`, `polygon` or `path`
+  outside page framing and preset previews also qualifies when its transformed
+  bounding box spans at least 8% of the shorter canvas side on either axis.
+  Measurements skip hidden content, unused definitions and native replacement
+  subtrees, including legacy `data-pptx-native`.
+
+The deck's `carrier_receipt.framing`, the terminal `[CARRIERS]` line and the
+checker's JSON `carriers.framing` summarize the checked pages, including
+partial runs.
+
+| Field | Count |
+|---|---|
+| `content_pages` | All pages except roles `cover`, `closing` and `section`. The distinct role `ending` and pages without a role count here. |
+| `shared_top_header_pages` | Largest set of content-page baselines within ±14 px of a common center. A sorted sliding window spans at most 28 px, including both endpoints. The count is zero when fewer than two pages match. |
+| `non_rect_visual_pages` | Pages with `non_rect_visual` across all roles. A page counts once regardless of how many elements qualify. |
+
+Panel metrics include `content_panels`, `stroked_panels`, `stroked_per_slide`,
+`nested_panels` and `enclosed_text_pct`. They use preset `data-pptx-frame`,
+exclude full-canvas backgrounds and count connector targets, linked panels and
+explicitly supplied trigger groups separately as `functional_frames`.
+`repeated_panel_groups` uses connected components of similarly sized panels,
+and `repeated_panel_pages` lists the affected pages. `shared_rules` requires
+visible strokes. `edge_bleed_photos` intersects picture and clip bounds and
+counts photos reaching within 2 px of a canvas edge.
+
+`quick-verify --json` includes the three page counts in `checker.framing`
+when space permits. To stay below 2,400 UTF-8 bytes including the newline,
+it trims repeated-panel filenames and then drops the whole framing summary
+before trimming warnings, `postflight`, `contact_sheet`, `draft_pptx` or
+`publish_command`. The full quality report retains these observations.
 
 ## `svg_position_calculator.py`
 

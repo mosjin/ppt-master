@@ -22,22 +22,11 @@ rule about it, and keep each tier's rules in its own role's files.
 
 Depth test: under `Outline Mode: planned`, one `design_spec.md` given to two competent Executors yields the same per-slide content with different looks; under `Outline Mode: unrestricted`, only explicitly restricted fields bind while every `(Reference)` or omitted dimension (including working outline and open visual styling) stays freely adaptable by Executor on canvas from `sources/`. Quick Mode runs the same full 10-dimension planning pass (`plan-core.md`) silently in active context without writing files or pausing: anything specified upfront binds, and every open first-pass choice stays a mutable Reference.
 
-**Hard rule — capability knowledge precedes selection**: a role must know that
-a capability exists before choosing among capabilities; otherwise a load trigger
-circularly depends on a choice made without that capability. Generate Executor
-therefore loads the compact `svg_slide.py`-first authoring contract in
-`executor-base.md` (which catalogs every native PowerPoint capability upfront —
-focal/shaped photo clips, Office presets, Booleans, structural/flow diagrams via
-`diagram_fragment_svg.py` and `mermaid_to_svg.py`, reference charts/tables via
-`visualization_recall.py` and `data_visual_svg.py`, offline `geo_map.py`,
-bundled icons, formulas, hyperlinks, scrims, and Morph endpoints) plus
-`svg_slide.py describe` before P01. Mutually exclusive structured-template files
-(`executor-structured.md`, `pptx-structure-interface.md`), `executor-notes.md`,
-confirmed catalog leaves (`modes/<id>.md`, `visual-styles/<id>.md`, resolved
-Chart/Table files), deep raw-SVG specialist manuals, and independent pre/post
-stages load conditionally. Non-Generate SVG runtimes (`Create Template`,
-`edit-native-pptx`) keep deeper modules behind their triggers. The owning rule
-is [`prompt-layers.md`](prompt-layers.md) §2.
+**Hard rule — capability knowledge precedes selection**. A role needs a visible
+capability menu before choosing among alternatives. For Generate, follow the
+[Executor Reference Bundle](../../skills/ppt-master/references/executor-base.md#executor-reference-bundle)
+and its specialist triggers. Create Template and Edit Native PPTX keep their
+own conditional loading rules.
 
 **Hard rule — resident bundle ceiling**: the resident authoring bundle stays
 compact enough that design craft is not diluted by boilerplate or tool docs.

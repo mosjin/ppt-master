@@ -7,12 +7,14 @@ Single source of truth for Guided Mode projects (`<!-- ppt-master-schema: design
 ## 1. Two Outline Modes, `(Reference)` Sections & Partial Restrictions
 
 - **`Outline Mode: unrestricted` (default for ordinary runs)**: write a mutable working outline under `## IX. Content Outline (Reference)` (never include `Images (binding)` inside Reference `§IX`; omitting `§IX` remains compatibility-valid for minimal specs) so Strategist thinks through narrative arc, rhythm, and macro compositions without locking the roster — Executor adapts slide count, splits, order, and compositions freely on canvas from `sources/` + `Required Coverage`. `Page Count` may be an exact integer (`16`), a range (`14-18`), or `unrestricted`. Bare `## IX. Content Outline` (without `(Reference)`) with Slide blocks is rejected under `Outline Mode: unrestricted`.
-- **`Outline Mode: planned` (required for `refine_spec: true`, Beautify 1:1, `structured`/`mirror` templates, pre-SVG video narration, or explicit per-slide mandates)**: write `## IX. Content Outline` (never `(Reference)`, and no nested `(Reference)` subheadings inside Slide blocks) covering `Slide 01..NN` contiguously (`Page Count` exact integer `N`) at the confirmed `design_spec_depth` (`brief` = compact 4–5 bullets/slide with all facts intact; `complete` = full usable wording).
+- **`Outline Mode: planned` (required for `refine_spec: true`, Beautify 1:1, `structured`/`mirror` templates, pre-SVG video narration, or explicit per-slide mandates)**: write `## IX. Content Outline` (never `(Reference)`, and no nested `(Reference)` subheadings inside Slide blocks) covering `Slide 01..NN` contiguously (`Page Count` exact integer `N`) at the confirmed `design_spec_depth` (`brief` = compact content bullets with all facts intact; `complete` = full usable wording).
 - **Partial visual restrictions & mixed `(Reference)` subsections**: when the user left most visual dimensions **Unrestricted** (`unrestricted`) and restricted only one (for example, `Color Scheme`), write the full section under `## III. Visual Theme` with `### Color Scheme` untagged (confirmed roles only!) and `### Theme Style (Reference)` + `### Supporting Palette (Reference)` + `### AI Image Strategy (Reference)` tagged `(Reference)`. `compile-lock` locks **only** non-`(Reference)` sections and subsections; `svg_to_pptx.py` auto-derives PowerPoint theme colors and fonts from finished SVGs for any unlocked dimension.
 
 **Mandatory**: first non-empty line is `<!-- ppt-master-schema: design-spec/v1 -->`, then `# <Project Name> - Design Spec`. Never leave `[fill...]` placeholders or patch scaffolds.
 
-## 2. Minimal Unrestricted Example (~30 lines)
+## 2. Unrestricted Example (Baseline Excerpt)
+
+For new Guided plans, complete the remaining sections per §3, including the working outline.
 
 ```markdown
 <!-- ppt-master-schema: design-spec/v1 -->
@@ -125,12 +127,15 @@ Under `Outline Mode: planned`, use `## IX. Content Outline` with one ordered `##
 - **Audience move**: <non-empty shift>
 - **Relationships**: <non-empty source-stated units/relationship, or none>
 - **Rhythm**: <anchor | dense | breathing>
+- **Composition**: <subject-derived visual metaphor, focal evidence, reading path and quiet space>
 - **Title**: <page title>
 - **Core message**: <single takeaway>
 - **Content**: <facts, claims, qualifiers; Fact IDs / Data class: scenario when applicable>
 ```
 
-Optional per-slide fields (only when needed): `Cover impact` (P01), `Prototype` (exact installed template SVG basename for structured `layout`/`mirror` reuse so `compile-lock` projects per-slide prototype mappings deterministically), `Images (binding)` (strictly enforced on that exact slide), `Native-ready` (`<key>=yes|no`), `Hyperlinks`, `Composition` (Reference unless `(binding)`), `Motion suggestion`, `Mathematical content`, `Notes outline`. When using structured templates, also record conditional `Template Reuse Scope` (`style` / `layout` / `mirror`) and `Template Adherence` (`strict` / `adaptive`, plus any adaptive layout mappings per [`spec_lock_reference.md`](./spec_lock_reference.md) §3) so `compile-lock` compiles `spec_lock.md` without manual edits.
+Use the same `Composition` field for both outlines. It carries a mutable Reference per [`plan-core.md`](../references/plan-core.md) §4.1 even when the planned roster binds.
+
+Optional per-slide fields (only when needed): `Cover impact` (P01), `Prototype` (exact installed template SVG basename for structured `layout`/`mirror` reuse so `compile-lock` projects per-slide prototype mappings deterministically), `Images (binding)` (strictly enforced on that exact slide), `Native-ready` (`<key>=yes|no`), `Hyperlinks`, `Motion suggestion`, `Mathematical content`, `Notes outline`. When using structured templates, also record conditional `Template Reuse Scope` (`style` / `layout` / `mirror`) and `Template Adherence` (`strict` / `adaptive`, plus any adaptive layout mappings per [`spec_lock_reference.md`](./spec_lock_reference.md) §3) so `compile-lock` compiles `spec_lock.md` without manual edits.
 
 ### §X. Speaker Notes & `## Forbidden` (optional)
 

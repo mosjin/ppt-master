@@ -220,9 +220,8 @@ Other projects use Quick Mode. Explicit `--mode quick` and `--mode guided` take 
 
 The command stops at the first hard failure and leaves publication to the caller.
 
-1. Scan `svg_output/*.svg` once and expand only declared components, Boolean
-   shapes, presets, Mermaid and data visuals, in that order. `--skip-expand`
-   skips expander detection and expansion while retaining the native effect scan.
+1. Scan `svg_output/*.svg` once and run the required [inline expanders](./svg-pipeline.md#inline-expansion)
+   in order. `--skip-expand` skips detection and expansion while retaining the native effect scan.
 2. Run `svg_quality_checker.py <project_path> --canonical-authoring --stage final --receipt json`
    and read `validation/svg_quality_report.json`. Guided Mode checks the compiled
    projection, page count and required assets. A missing `Needs-Manual` asset
@@ -269,6 +268,7 @@ The default output is a short text summary. `--json` emits one compact object
 with the resolved `mode` (`quick` or `guided`), `svg_final` (`generated` or `skipped`),
 `status`, `failed_step`, `expanded`, `slide_count`, `checker` (passed, total, errors, warnings
 as file counts, optional `warning_diagnostics` as total warning diagnostics, p50_pt, nonzero carrier counts,
+optional [framing telemetry](./svg-pipeline.md#framing-telemetry),
 compact `typography` percentiles and `by_category`, optional `font_notes` and
 grouped `warning_summary`), `notes` (status and pages),
 `animations`, `draft_pptx`, `postflight`, `preview_status`, `contact_sheet`, `delivery` (status,

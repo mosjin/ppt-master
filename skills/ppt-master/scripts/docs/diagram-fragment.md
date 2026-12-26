@@ -1,6 +1,6 @@
 # Native Diagram Fragments
 
-[`diagram_fragment_svg.py`](../diagram_fragment_svg.py) lays out diagrams in SVG page coordinates. It reads UTF-8 JSON from a file or stdin. Each fragment is one `<g id="…" data-pptx-bounds="x y w h">`. It uses the standard library and existing PPT Master modules and never fetches icons or generates a page.
+[`diagram_fragment_svg.py`](../diagram_fragment_svg.py) lays out diagrams in SVG page coordinates. It reads UTF-8 JSON from [inline SVG metadata](#inline-diagrams), a file or stdin. Each fragment is one `<g id="…" data-pptx-bounds="x y w h">`. It uses the standard library and existing PPT Master modules and never fetches icons or generates a page.
 
 ## Supported layouts
 
@@ -28,6 +28,9 @@ Run from the skill root, or use the absolute path to the script.
 python3 scripts/diagram_fragment_svg.py recall --tag "milestones" --tag "timeline" --limit 3
 python3 scripts/diagram_fragment_svg.py describe
 python3 scripts/diagram_fragment_svg.py describe hierarchy cycle
+python3 scripts/diagram_fragment_svg.py expand "<project_path>" "01_flow.svg" --check --json
+python3 scripts/diagram_fragment_svg.py expand "<project_path>"
+python3 scripts/diagram_fragment_svg.py expand "01_flow.svg" "02_cycle.svg"
 python3 scripts/diagram_fragment_svg.py render --input diagram.json --check-only
 python3 scripts/diagram_fragment_svg.py render --input diagram.json --json-summary
 python3 scripts/diagram_fragment_svg.py render --input - < diagram.json
@@ -38,7 +41,52 @@ python3 scripts/diagram_fragment_svg.py batch --input diagrams.json --output-dir
 - `describe [KIND ...]` prints the parser's shared and variant-specific options for one, several (`{"items": {...}}`), or all eleven kinds. Look up the variant under its kind. Read `fields`, `required`, `node_required`, count limits and any style restrictions there. `frame` accepts either `[x, y, width, height]` or `{"x","y","width","height"}`. The first variant is the default. Only listed direction and connector choices are settable. For example, standard sequences default to `arrow`, roadmaps accept only `none`, and a `fixed_connector` is selected internally.
 - `render` prints SVG. `--json-summary` also prints the layout summary to stderr.
 - `batch` uses the [shared fragment batch contract](./data-visual.md#batch-fragments). Add a unique filename-safe `key` to each diagram input. It also supplies `id` when omitted. Each result includes `layout` (the diagram kind) and measures the used bounds.
-- `--check-only` runs the same checks and prints just the summary to stdout. It includes `status`, `kind`, `frame`, `used_bounds`, `node_count`, `edge_count` and `nodes: [{id, box}]`. Nodes follow input order except that a cycle hub or Venn intersection comes last and positioned quadrants follow reading order. Edge counts include implicit sequence and ring edges, individual branches, architecture membership, axes, vertical zigzag arms and funnel or pyramid leaders. An edge can be present with `connector: "none"`. Decorative tracks and Venn callouts have no directed edges.
+- `render --check-only` runs the same checks and prints just the summary to stdout. It includes `status`, `kind`, `frame`, `used_bounds`, `node_count`, `edge_count` and `nodes: [{id, box}]`. Nodes follow input order except that a cycle hub or Venn intersection comes last and positioned quadrants follow reading order. Edge counts include implicit sequence and ring edges, individual branches, architecture membership, axes, vertical zigzag arms and funnel or pyramid leaders. An edge can be present with `connector: "none"`. Decorative tracks and Venn callouts have no directed edges.
+
+### Inline diagrams
+
+Place one declaration at the desired paint position in a hand-written slide.
+[`quick-verify`](./svg-pipeline.md#inline-expansion) runs `expand` automatically.
+All eleven kinds use the same [shared input](#shared-input), layout solver and
+verification as `render`.
+
+```xml
+<g id="flow" data-pptx-bounds="64 180 1152 280" data-pptx-diagram="1" data-pptx-alt="Editorial process">
+  <metadata type="application/json">{
+    "kind":"sequence", "item_style":"underline",
+    "theme":{"font_family":"Arial","title_size":24,"body_size":18,"surface":"#FFFFFF",
+             "accent":"#12634E","text":"#143327","secondary_text":"#355246","border":"#6E887C"},
+    "nodes":[{"id":"draft","title":"Draft"},{"id":"review","title":"Review"},{"id":"ship","title":"Publish"}]
+  }</metadata>
+</g>
+```
+
+- Use a unique group `id` and exactly one JSON metadata child. Write `R&D` as
+  `R&amp;D` in XML. The group supplies the JSON `id` and its bounds can supply
+  `frame`. Repeated values must match. The frame must fit the slide `viewBox`.
+- Use an untransformed slide or group outside native replacements, definitions
+  and local `<use>` targets. Besides `id`, `data-pptx-diagram="1"` and
+  `data-pptx-bounds`, the group accepts `data-pptx-alt` and `href`. A group
+  `href` becomes an enclosing `<a>`. An existing anchor can supply the link instead.
+- Expansion keeps the group ID, bounds and alt text. It scopes generated IDs,
+  lifts nested definitions into slide `<defs>` and checks ID uniqueness and
+  connector bindings. The result carries `data-pptx-diagram-expanded="sequence"`
+  for this example. Reruns leave expanded groups untouched. Word clouds retain
+  their words and weights in metadata alongside the plot area.
+- Node icons remain [project-local placeholders](./svg-pipeline.md#inline-expansion)
+  until the converter resolves them.
+
+`expand` accepts a project, a directory of SVGs or one or more sibling files.
+Directory scans are nonrecursive and prefer `svg_output/` when present. To
+select pages, follow the project or its `svg_output/` path with slide filenames.
+The JSON receipt (default, also `--json`) counts files `checked`, declarations
+`expanded` and files `changed`. With `--check` (alias `--check-only`), the
+expander validates the selection without writing and reports `changed: 0`.
+
+Invalid XML, JSON, layouts or bindings fail before publication. `expand` exits
+2 with `{"ok":false,"error":"…"}` on stderr. Successful writes use the
+[guarded batch](../svg_write_guard.py) and refresh only matching entries in an
+existing `validation/svg_slide_hashes.json`. A hand-written page needs no manifest.
 
 ### Using a measured reference
 
@@ -443,6 +491,6 @@ JSON
 
 ## Failure and retry
 
-An input or layout failure exits **2**, leaves stdout empty and writes one JSON object to stderr. The object contains `status: "error"`, `kind`, `frame`, `min_required: {width, height}` and `issues`. Node and route failures identify the affected `node`, `nodes` or `edge`. Crossing buses report the conflicting target IDs in `nodes`. Overlapping routes report both directed pairs in `edges`, for example `[["a0","b2"],["b0","c2"]]`. Unavailable dimensions are `null` for failures before layout.
+For `render`, an input or layout failure exits **2**, leaves stdout empty and writes one JSON object to stderr. The object contains `status: "error"`, `kind`, `frame`, `min_required: {width, height}` and `issues`. Node and route failures identify the affected `node`, `nodes` or `edge`. Crossing buses report the conflicting target IDs in `nodes`. Overlapping routes report both directed pairs in `edges`, for example `[["a0","b2"],["b0","c2"]]`. Unavailable dimensions are `null` for failures before layout.
 
 If both dimensions are present, reserve that integer size at the original origin and recheck. The solver has rerun the same input at that size, including label placement, geometry verification and rendering. Other aspect ratios may also work. If either dimension is null, no verified retry size is available. Resolve the reported issue before retrying. If more space would overlap another page element, change the layout or allocated region first. Only wordcloud permits uniform type scaling.

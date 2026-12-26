@@ -2,7 +2,7 @@
 
 Mandatory PowerPoint-physics and SVG contract for every SVG-authoring route. Machine-enforced grammar, accepted-but-warned spellings, and importer details live in [`svg-contract.md`](../scripts/docs/svg-contract.md); this file keeps the canonical authoring form and boundaries tools cannot enforce.
 
-**Conditional module routing**: Both Generate modes load modules via [`executor-base.md`](./executor-base.md). Other SVG routes (Create Template, Edit Native PPTX) load [`svg-effects.md`](./svg-effects.md) for advanced paint, effects, crop wrappers, transforms, or curves, [`native-data-interface.md`](./native-data-interface.md) for preset patterns or native chart/table metadata, and [`pptx-structure-interface.md`](./pptx-structure-interface.md) for Master/Layout/slot authoring.
+**Conditional module routing**: Both Generate modes load this core in the [Executor Reference Bundle](./executor-base.md#executor-reference-bundle). Other SVG routes (Create Template, Edit Native PPTX) load [`svg-effects.md`](./svg-effects.md) for advanced paint, effects, crop wrappers, transforms, or curves, [`native-data-interface.md`](./native-data-interface.md) for preset patterns or native chart/table metadata, and [`pptx-structure-interface.md`](./pptx-structure-interface.md) for Master/Layout/slot authoring.
 
 **Fidelity labels**: `Native-stable` (exact DrawingML property/object), `Native-normalized` (editable DrawingML normalized to freeform/runs/simplified effect), `Approximate` (visual approximation; verify output), `Bake-required` (pre-render as PNG or rebuild with supported geometry).
 
@@ -38,7 +38,7 @@ Reference local `<symbol>` (finite positive `viewBox`, instance `width`/`height`
 
 ### 1.5 Authored Native PowerPoint Presets (Conditional)
 
-Generate compact `<g data-pptx-authoring="preset">` atoms only through `svg_slide.py` (`g.preset()`/`g.connector()`), `preset_shape_svg.py`, `diagram_fragment_svg.py`, or `Draft.preset()` in `svg_draft.py` ([`native-shape-authoring.md`](./native-shape-authoring.md) §1). Never hand-write or edit canonical metadata or registry paths, remove duplicate vertices, or add arbitrary attributes. Regenerate the atom for changes. Keep text outside it. For the component metadata allowlist see [`svg-contract.md`](../scripts/docs/svg-contract.md) §1.5.
+Write the inline `data-pptx-preset` shorthand ([`native-shape-authoring.md`](./native-shape-authoring.md) §1). Generate compact `<g data-pptx-authoring="preset">` atoms only through `preset_shape_svg.py`, `diagram_fragment_svg.py`, `mermaid_to_svg.py`, `Draft.preset()` in `svg_draft.py` or the optional `svg_slide.py` helper. Never hand-write or edit canonical metadata or registry paths, remove duplicate vertices, or add arbitrary attributes. Regenerate the atom for changes. Keep text outside it. For the component metadata allowlist see [`svg-contract.md`](../scripts/docs/svg-contract.md) §1.5.
 
 **Preset paint** — Use `none`, six-digit solid HEX, or local `url(#id)` paint references (gradients/patterns for fill, solid/gradient for stroke), optional opacity, `stroke-width`, strict project `stroke-dasharray`, cap, join, and one local `--filter-id`. See [`svg-contract.md`](../scripts/docs/svg-contract.md) §1.5.
 
@@ -66,7 +66,7 @@ Use the locked `viewBox="0 0 W H"` from [`canvas-formats.md`](canvas-formats.md)
 
 ### 4.0 Complete Page-Design Contract
 
-Every `svg_output/<slide>.svg` contains every visible element intended for that slide (external image/icon references allowed). Templates and locks never inject unseen elements at export. Only `data-pptx-native-authority="json"` treats inline JSON as authoritative over its approximate SVG preview. Notes, animations, transitions, and audio keep separate artifacts.
+Every `svg_output/<slide>.svg` contains every visible element intended for that slide (external image/icon references allowed). Materialize Generate declarations per [`executor-base.md`](./executor-base.md) §3. Templates and locks never inject unseen elements at export. Only `data-pptx-native-authority="json"` treats inline JSON as authoritative over its approximate SVG preview. Notes, animations, transitions, and audio keep separate artifacts.
 
 ### 4.1 Semantic Markers & Font Portability
 

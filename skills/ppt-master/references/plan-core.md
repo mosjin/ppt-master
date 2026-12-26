@@ -54,10 +54,29 @@ With notes disabled, all required meaning stays on the slide or confirmed presen
 
 - **Page rhythm** (`page_rhythm`): tag each page `anchor` (cover, section, TOC, ending), `dense` (multi-part synthesis, data, reference), or `breathing` (lighter single-focus pause). `page_rhythm` leans are a bias, not a quota; add no empty filler to manufacture pauses.
 - **Mandatory — whole-roster rhythm check**: while finalizing the roster, verify chapter entries visibly reset, consecutive same-density/same-resource runs serve an intentional sub-arc (and do not merely flip left/right while repeating the same visual evidence job; break long serial case runs with a comparison or synthesis spread where helpful), every `breathing` page genuinely carries low cognitive load rather than a packed multi-part brief (retag `dense` or split), repeated motifs carry a continuity job, visible-state Morph sequences keep recognizable anchors with clear deltas, and the final arc resolves the objective before lowering load. Repair in place (preserve 1:1 Beautify order and legitimately dense material); no extra pass or artifact.
-- **Cover impact (`P01`, mandatory outside Beautify)**: concrete binding hook from the source's strongest claim, number, conflict, or visual moment + optional macro composition Reference (default away from generic card grids unless warranted).
-- **Closing impact (only when the deck genuinely closes; Beautify exempt)**: binding final takeaway/CTA + optional composition Reference — never a content-free "Thank you" or cover reprise, and never invent a closing slide. Social carousels give every card its own title/source and treat slide number as sequence.
-- **Cross-slide visual continuity (roster-time capability)**: when adjacent beats share one scene, subject, or progression, plan consecutive states explicitly while setting the roster so Morph or visual continuity can carry the transition — common moves (illustrative, not a quota) include a persistent image with advancing overlays, overview → detail push-in/pull-out or wide-image pan, matched framing across sequential peer cases, or a recurring anchor/stage axis advancing across pages. Record the previous-page partner in §IX `Motion suggestion` when planned, otherwise in context; Executor still authors both endpoints natively.
-- **Macro `Composition` & optional motif (References)** — Sketch hierarchy, focal balance, and reading priority in plain words without pre-slicing free-design pages into uniform box grids, repeating twin-image + bottom-strip templates, or pre-locking non-binding pixel widths and corner radii (preserve explicit user, template, or resource `(binding)` contracts; otherwise keep geometry open so Executor chooses native contours, evidence overlays, and image framing). For a cross-page motif, describe its continuity purpose and fixed or adaptive reuse in §III `Theme` when applicable or in context. Executor decides geometry and may decline the motif.
+- **Cover impact (`P01`, mandatory outside Beautify)**: concrete binding hook from the source's strongest claim, number, conflict, or visual moment.
+- **Closing impact (only when the deck genuinely closes; Beautify exempt)**: binding final takeaway/CTA — never a content-free "Thank you" or cover reprise, and never invent a closing slide. Social carousels give every card its own title/source and treat slide number as sequence.
+- **Cross-slide visual continuity (roster-time capability)**: when adjacent beats share one scene, subject, or progression, plan consecutive states explicitly while setting the roster so Morph or visual continuity can carry the transition — common moves (illustrative, not a quota) include a persistent image with advancing overlays, overview → detail push-in/pull-out or wide-image pan, or a recurring stage axis with a changing focal point. Record the previous-page partner in §IX `Motion suggestion` when planned, otherwise in context; Executor still authors both endpoints natively.
+
+### 4.1 Per-slide Composition
+
+**Mandatory planning, mutable Reference** — Give every slide a bespoke `Composition` before P01. In Quick Mode hold it mentally. In Guided Mode write it in each §IX slide block for both outline modes. Derive a visual metaphor from the evidence. Name the focal subject, how its geometry leads the eye through the argument, where the claim lives and what stays quiet. Leave coordinates, exact contours and tools to Executor. Keep only explicit mandates binding.
+
+“Left image / right text” and “top/bottom split” describe partitions and cannot stand alone as blueprints. For a watershed, for example, let a river bend carry the eye from upstream loss to a downstream gauge, with the claim in the open bank. Give any recurring motif a continuity job in §III `Theme` or active context.
+
+**Spatial references** — Develop the subject's own geometry. The [90 image patterns](./image-layout-patterns.md) extend these possibilities.
+
+| Spatial idea | Reading path |
+|---|---|
+| Headerless edge bleed | Let a full-height subject cut the canvas asymmetrically. Embed the title in the quiet half. |
+| Sculptural aperture | Reveal a detail through a circle, arch, diagonal or custom image `<clipPath>`, Boolean cutout or subtracted lettering. |
+| Center stage | Place a hero, cutaway or diagram at the center. Send leaders radially or to both flanks. |
+| Subject as geometry | Follow an arch or sweeping arc, concentric rings, stepped timeline, strata cross-section or map as canvas. |
+| Monumental or poetic `breathing` spread | Reserve at least 45–50% quiet space for one oversized numeral, quotation or claim. Move introductions and multi-item breakdowns elsewhere. |
+| Dramatic pivot | Change tone at a reversal or reveal. Use a dark ground or full-bleed atmospheric photograph with a restrained local native overlay. |
+| Dense synthesis | Alternate these spreads with a high-density native chart, borderless editorial table or annotated map. |
+
+**Roster check** — In open layouts never repeat the same spatial skeleton on adjacent pages, including a uniform header over a binary split with the sides swapped. For decks of eight slides or more, plan multiple headerless and non-rectangular compositions. Preserve explicit template geometry, reconstruction fidelity and necessary Morph anchors. Judge this sequence by eye, without scoring the telemetry.
 
 ## 5. Resources
 
@@ -87,7 +106,7 @@ Sources: `none` (no meaningful image job), `provided` (user/extracted authoritat
   | Visual need | Preparation path | Handoff |
   |---|---|---|
   | Mood darkening/lifting, contrast shift, color warmth/tint, or display-size downscale | `image_treat.py` (`--brightness`, `--contrast`, `--warmth`, `--tint`, `--fit`, opaque `.jpg`) | `Derived from` row (or on-the-fly in Step 6/§3) |
-  | Opt-in pixel edge vignette, directional fade, or non-cropping canvas extension | `image_treat.py` (`--vignette`, or opt-in `--edge-fade` / `--canvas-extend`) — prefer a wide translucent native `s.scrim()` for full-bleed overlays ([`executor-base.md`](./executor-base.md) §1.2) | `Derived from` row (or on-the-fly in Step 6/§3; `no-crop` safe) |
+  | Opt-in pixel edge vignette, directional fade, or non-cropping canvas extension | `image_treat.py` (`--vignette`, or opt-in `--edge-fade` / `--canvas-extend`) — prefer a wide translucent native gradient scrim for full-bleed overlays ([`executor-base.md`](./executor-base.md) §1.2) | `Derived from` row (or on-the-fly in Step 6/§3; `no-crop` safe) |
   | Blurred atmospheric backdrop or frosted-panel base | `image_treat.py --blur` | `Derived from` row |
   | Palette-harmonized two-tone or receded/monochrome comparison base | `image_treat.py --duotone` / `--desaturate` / `--grayscale` | `Derived from` row |
   | Pre-cropped focus for fixed rectangular banners, strips or slots | `image_treat.py --crop-aspect W:H\|WxH --focal FX,FY` (runs before tone/blur/`--fit`) | `Derived from` row |
@@ -103,7 +122,7 @@ Sources: `none` (no meaningful image job), `provided` (user/extracted authoritat
 
   **Image-led pages** — Before sourcing or generating, consult [`image-layout-patterns.md`](./image-layout-patterns.md) as needed (90 patterns, §2 situations, §7.1 combinations, §7.2 shared contours, continuous scenes and depth). Choose the job first. P1 single, P2 native overlays (P2-03 mark in place vs P2-04 overview + independent same-source zoom), P3 peers (shaped tiling, arc/fan, curved wall, spanning type, image/text mosaic).
 
-  Layer as useful, without quotas. M1 shaped clips/glyph subtraction/same-source `crop=` windows, M2 soft native scrims/gradients/tone, M3 print frames/contour echoes and C1–C3 continuity reuse assets. Prepare A1 composites, A2-02 transparent breakouts, A2-03 full-canvas registered plates and A3 registered derivatives (including frosted panels) **upfront**.
+  Layer as useful, without quotas. M1 shaped clips/glyph subtraction/same-source crop windows, M2 soft native scrims/gradients/tone, M3 print frames/contour echoes and C1–C3 continuity reuse assets. Prepare A1 composites, A2-02 transparent breakouts, A2-03 full-canvas registered plates and A3 registered derivatives (including frosted panels) **upfront**.
 
   At composition, consult [`executor-image.md`](./executor-image.md) §1 for image-first decisions, [`image-layout-spec.md`](./image-layout-spec.md) §4 for `vector`/`shared-baseline`/`curve-spine`/`panel` arrays and [`svg-effects.md`](./svg-effects.md) §6.5 for registered windows as needed.
 

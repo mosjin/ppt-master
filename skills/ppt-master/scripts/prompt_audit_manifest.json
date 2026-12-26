@@ -292,7 +292,7 @@
       "max_tokens": 115000
     },
     "route.generate.quick-generate.style-reference": {
-      "description": "Quick Mode free design with on-demand visual-style and mode indexes, exploring at least three relevant visual styles (representative 3-leaf audit bound) and one mode.",
+      "description": "Quick Mode free design with indexes, three representative style leaves and one mode. Exploration has no fixed upper cap. BUDGET_LOAD_SET measured 45733 tokens against 45000 after loading the native SVG bundle.",
       "scope": "cumulative",
       "include": [
         "route.generate.quick-generate"
@@ -319,7 +319,7 @@
           "registry": "modes"
         }
       ],
-      "max_tokens": 45000
+      "max_tokens": 51000
     },
     "route.generate.quick-generate.style-reference.default-motion": {
       "description": "Quick Mode with open style exploration (representative 3-leaf bound), speaker notes and default custom animations. Ceiling raised after BUDGET_LOAD_SET reported 57118 tokens following plan-core.md inclusion.",
@@ -346,7 +346,6 @@
       "scope": "cumulative",
       "include": [
         "route.generate.quick-generate.in-hand-image",
-        "stage.generate.executor.raw-svg",
         "profile.generate.image-to-pptx"
       ],
       "files": [
@@ -369,11 +368,10 @@
       "max_tokens": 180000
     },
     "route.generate.quick-generate.template-fusion": {
-      "description": "Quick Mode with the maximum Brand, Style, Layout, and Deck exact-root fusion; installed Layout/Deck ownership loads raw-SVG foundation plus executor-structured.md and pptx-structure-interface.md unless visual-only keeps pages flat. Ceiling raised after BUDGET_LOAD_SET reported 150785 tokens.",
+      "description": "Quick Mode with maximum Brand, Style, Layout and Deck fusion. Installed Layout/Deck ownership adds the structured references to the resident SVG bundle unless visual-only keeps pages flat. Ceiling raised after BUDGET_LOAD_SET reported 150785 tokens.",
       "scope": "cumulative",
       "include": [
         "route.generate.quick-generate",
-        "stage.generate.executor.raw-svg",
         "stage.generate.template.fusion-brand-style-layout-deck"
       ],
       "files": [
@@ -642,7 +640,7 @@
       "max_tokens": 195000
     },
     "route.generate.flat-no-image.style-reference": {
-      "description": "Guided Mode free design reuses the planning indexes and explores at least three relevant visual styles (representative 3-leaf audit bound) plus one mode before authoring. Ceiling raised after BUDGET_LOAD_SET reported 52723 tokens following plan-core.md inclusion and 3-leaf exploration.",
+      "description": "Guided Mode free design reuses planning indexes with three representative style leaves and one mode. Exploration has no fixed upper cap. BUDGET_LOAD_SET measured 59146 tokens against 58000 after loading the native SVG bundle.",
       "scope": "cumulative",
       "include": [
         "route.generate.flat-no-image"
@@ -667,7 +665,7 @@
           "registry": "modes"
         }
       ],
-      "max_tokens": 58000
+      "max_tokens": 66000
     },
     "route.generate.flat-formula": {
       "description": "Guided Mode flat Generate-PPTX context with direct PowerPoint-native formula marker authoring and no image branch. Ceiling raised after BUDGET_LOAD_SET reported 179089 tokens.",
@@ -917,20 +915,31 @@
       "max_tokens": 200000
     },
     "stage.generate.executor.flat": {
-      "description": "Quick and Guided Mode load executor-base.md, the preset, chart, table and icon menus, and svg_slide.py describe before P01. Catalog leaves and raw-SVG manuals load on demand.",
+      "description": "Resident direct SVG authoring bundle for both Generate modes. Includes core SVG and semantics, image patterns and the four capability menus. Selected leaves are modeled separately.",
       "scope": "incremental",
+      "include": [
+        "stage.generate.executor.raw-svg"
+      ],
       "files": [
         "skills/ppt-master/references/executor-base.md",
+        "skills/ppt-master/references/image-layout-patterns.md",
         "skills/ppt-master/references/preset-shape-vocabulary.md",
         "skills/ppt-master/templates/charts/chart-vocabulary.md",
         "skills/ppt-master/templates/tables/table-vocabulary.md",
-        "skills/ppt-master/templates/icons/README.md",
-        "command:svg_slide.py describe"
+        "skills/ppt-master/templates/icons/README.md"
       ],
       "max_tokens": 25000
     },
+    "stage.generate.executor.svg-slide": {
+      "description": "Optional Python composition helper for explicit requests or selected pages. Initial command card measured 1605 tokens.",
+      "scope": "incremental",
+      "files": [
+        "command:svg_slide.py describe"
+      ],
+      "max_tokens": 2000
+    },
     "stage.generate.executor.raw-svg": {
-      "description": "Conditional raw-SVG foundation loaded for structured prototype edits, Image to PPTX OCR hand-finishing, or hand-authored raw SVG pages.",
+      "description": "Native SVG foundation shared through the flat Executor bundle, including structured pages and Image to PPTX.",
       "scope": "incremental",
       "files": [
         "skills/ppt-master/references/shared-standards-core.md",
@@ -939,11 +948,10 @@
       "max_tokens": 9000
     },
     "stage.generate.executor.structured": {
-      "description": "Structured template execution layered on the flat/shared core and raw-SVG prototype contract.",
+      "description": "Structured template references in addition to the resident SVG authoring bundle.",
       "scope": "incremental",
       "include": [
-        "stage.generate.executor.flat",
-        "stage.generate.executor.raw-svg"
+        "stage.generate.executor.flat"
       ],
       "files": [
         "skills/ppt-master/references/executor-structured.md",
@@ -1263,11 +1271,10 @@
       "max_tokens": 5000
     },
     "stage.generate.executor.image-layout-advanced": {
-      "description": "Conditional on-demand specialist slice for the 90 numbered image layout patterns and registration geometry math.",
+      "description": "Optional registration geometry beyond the resident image patterns.",
       "scope": "incremental",
       "files": [
-        "skills/ppt-master/references/image-layout-spec.md",
-        "skills/ppt-master/references/image-layout-patterns.md"
+        "skills/ppt-master/references/image-layout-spec.md"
       ],
       "max_tokens": 10000
     },
@@ -2473,13 +2480,13 @@
             {
               "path": "skills/ppt-master/references/executor-base.md",
               "role": "consumer",
-              "fingerprint": "0fb26aedd1cf",
+              "fingerprint": "da9fe7692ec6",
               "reason": "Executor follows Outline Mode when reading sources or §IX."
             },
             {
               "path": "skills/ppt-master/references/strategist.md",
               "role": "producer",
-              "fingerprint": "dab723e6a646",
+              "fingerprint": "073b2ac27e63",
               "reason": "Strategist maps confirmed restrictions and defaults into design_spec.md."
             },
             {
@@ -2491,7 +2498,7 @@
             {
               "path": "skills/ppt-master/templates/design_spec_reference.md",
               "role": "reference",
-              "fingerprint": "bd9f0bf0bbeb",
+              "fingerprint": "bf62867ca685",
               "reason": "This reference mirrors the design_spec.md owner grammar and boundary."
             },
             {
@@ -2533,7 +2540,7 @@
             {
               "path": "skills/ppt-master/templates/design_spec_reference.md",
               "role": "reference",
-              "fingerprint": "5b36ec9eb933",
+              "fingerprint": "9abea5dc3854",
               "reason": "This reference mirrors the design_spec.md owner grammar and boundary."
             }
           ]
