@@ -22,6 +22,7 @@ from collections import deque
 import re
 from xml.etree import ElementTree as ET
 
+from svg_to_pptx.drawingml.elements import parse_project_nested_svg_crop
 from svg_to_pptx.drawingml.paths import (
     _clip_curve_bounds,
     normalize_path_commands,
@@ -32,6 +33,7 @@ from svg_to_pptx.drawingml.utils import (
     IDENTITY_MATRIX,
     accumulated_transform_matrix,
     parse_inline_style,
+    parse_svg_color,
     resolve_project_radii,
     transform_point,
 )
@@ -85,6 +87,13 @@ def _inline_style(element: ET.Element) -> dict[str, str]:
     return parse_inline_style(element.get("style"))
 
 
+def _zero_opacity(value: str | None) -> bool:
+    if not value:
+        return False
+    opacity = _parse_float(value.strip().removesuffix("%"))
+    return opacity is not None and opacity <= 0
+
+
 def _effective_attr(
     element: ET.Element,
     name: str,
@@ -109,6 +118,7 @@ def _is_hidden_or_non_visual(
     element: ET.Element,
     root: ET.Element,
     parent_by_id: dict[int, ET.Element],
+    canvas: tuple[float, float, float, float] | None = None,
 ) -> bool:
     cur: ET.Element | None = element
     while cur is not None:
@@ -119,9 +129,13 @@ def _is_hidden_or_non_visual(
             return True
         if (styles.get("visibility") or cur.get("visibility") or "").strip().lower() in {"hidden", "collapse"}:
             return True
-        op = _parse_float(styles.get("opacity") or cur.get("opacity"))
-        if op is not None and op <= 0:
+        if _zero_opacity(styles.get("opacity") or cur.get("opacity")):
             return True
+        if canvas and cur.get("data-pptx-morph-staging") == "true" and local_name(cur) == "g":
+            # Module bounds are already in slide coordinates, even for translated groups.
+            bounds = _parse_bounds_attr(cur.get("data-pptx-bounds"))
+            if bounds and _intersect_boxes(bounds, canvas) is None:
+                return True
         if cur is root:
             break
         cur = parent_by_id.get(id(cur))
@@ -177,7 +191,7 @@ def _is_visible_paint(raw: str | None) -> bool:
     if raw is None:
         return False
     val = raw.strip().lower()
-    return bool(val) and val not in {"none", "transparent"}
+    return bool(val) and val != "none" and parse_svg_color(val)[1] > 0
 
 
 def _has_visible_stroke(
@@ -191,10 +205,7 @@ def _has_visible_stroke(
     sw = _parse_float(_effective_attr(element, "stroke-width", parent_by_id, root))
     if sw is not None and sw <= 0:
         return False
-    so = _parse_float(_effective_attr(element, "stroke-opacity", parent_by_id, root))
-    if so is not None and so <= 0:
-        return False
-    return True
+    return not _zero_opacity(_effective_attr(element, "stroke-opacity", parent_by_id, root))
 
 
 def _has_visible_fill(
@@ -206,10 +217,26 @@ def _has_visible_fill(
     # The default black fill still respects inherited fill-opacity.
     if fill is not None and not _is_visible_paint(fill):
         return False
-    fo = _parse_float(_effective_attr(element, "fill-opacity", parent_by_id, root))
-    if fo is not None and fo <= 0:
-        return False
-    return True
+    return not _zero_opacity(_effective_attr(element, "fill-opacity", parent_by_id, root))
+
+
+def _has_visible_text(
+    element: ET.Element,
+    root: ET.Element,
+    parent_by_id: dict[int, ET.Element],
+) -> bool:
+    """Count a text anchor only when a run actually paints glyphs."""
+    for run in element.iter():
+        if local_name(run) not in {"text", "tspan", "a"}:
+            continue
+        # A child's tail is painted with its parent's style.
+        if not (run.text or "").strip() and not any((child.tail or "").strip() for child in run):
+            continue
+        if run is not element and _is_hidden_or_non_visual(run, root, parent_by_id):
+            continue
+        if _has_visible_fill(run, root, parent_by_id) or _has_visible_stroke(run, root, parent_by_id):
+            return True
+    return False
 
 
 def _parse_bounds_attr(raw: str | None) -> tuple[float, float, float, float] | None:
@@ -312,6 +339,12 @@ def _clip_map(root: ET.Element, parent_by_id: dict[int, ET.Element]) -> dict:
     return clips
 
 
+def _clip_for(elem: ET.Element, clips: dict):
+    raw = _inline_style(elem).get("clip-path") or elem.get("clip-path") or ""
+    match = _CLIP_URL_RE.search(raw)
+    return clips.get(match.group(1).strip()) if match else None
+
+
 def _effective_box(
     elem: ET.Element,
     root: ET.Element,
@@ -322,22 +355,46 @@ def _effective_box(
     local = _local_box(elem)
     if local is None:
         return None, False
-    box = _transform_box(local, _safe_matrix(elem, parent_by_id))
     shaped = False
     cur: ET.Element | None = elem
+    parent = parent_by_id.get(id(elem))
+    if (
+        local_name(elem) == "image" and parent is not None
+        and parent is not root and local_name(parent) == "svg"
+    ):
+        try:
+            crop = parse_project_nested_svg_crop(parent, parent_by_id)
+        except (ValueError, ArithmeticError):
+            return None, False  # The crop validator owns malformed wrappers.
+        # Clip the unit image in source space, then project into the outer viewport.
+        window = (crop.view_box_x, crop.view_box_y, crop.view_box_width, crop.view_box_height)
+        source = _intersect_boxes(local, window)
+        if source and (clip := _clip_for(elem, clips)):
+            clip_box, shaped, _ = clip
+            source = _intersect_boxes(source, clip_box)
+        if source is None:
+            return None, False
+        x, y, w, h = source
+        sx, sy = crop.width / crop.view_box_width, crop.height / crop.view_box_height
+        visible = (
+            crop.x + (x - crop.view_box_x) * sx, crop.y + (y - crop.view_box_y) * sy,
+            w * sx, h * sy,
+        )
+        local = (crop.x, crop.y, crop.width, crop.height)
+        cur = parent
+    else:
+        visible = local
+    box = _transform_box(visible, _safe_matrix(cur, parent_by_id))
     while cur is not None and cur is not root and box is not None:
-        clip_raw = _inline_style(cur).get("clip-path") or cur.get("clip-path") or ""
-        if match := _CLIP_URL_RE.search(clip_raw):
-            clip = clips.get(match.group(1).strip())
-            if clip is not None:
-                clip_box, non_rect, relative = clip
-                if relative:
-                    x, y, w, h = local
-                    cx, cy, cw, ch = clip_box
-                    clip_box = x + cx * w, y + cy * h, cw * w, ch * h
-                shaped |= non_rect
-                clip_page = _transform_box(clip_box, _safe_matrix(cur, parent_by_id))
-                box = _intersect_boxes(box, clip_page)
+        if clip := _clip_for(cur, clips):
+            clip_box, non_rect, relative = clip
+            if relative:
+                x, y, w, h = local
+                cx, cy, cw, ch = clip_box
+                clip_box = x + cx * w, y + cy * h, cw * w, ch * h
+            shaped |= non_rect
+            clip_page = _transform_box(clip_box, _safe_matrix(cur, parent_by_id))
+            box = _intersect_boxes(box, clip_page)
         cur = parent_by_id.get(id(cur))
     return box, shaped
 
@@ -354,9 +411,9 @@ def _is_frame_or_preset(elem: ET.Element, parent_by_id: dict[int, ET.Element]) -
     return False
 
 
-def _connector_target_ids(root: ET.Element) -> set[str]:
+def _connector_target_ids(elements: list[ET.Element]) -> set[str]:
     targets: set[str] = set()
-    for elem in root.iter():
+    for elem in elements:
         for attr in (
             "data-pptx-start-shape-id",
             "data-pptx-end-shape-id",
@@ -365,7 +422,12 @@ def _connector_target_ids(root: ET.Element) -> set[str]:
         ):
             raw = (elem.get(attr) or "").strip()
             if raw:
-                targets.add(raw.split(":", 1)[0].strip())
+                # Only legacy targets append a numeric connection site to the ID.
+                if attr.endswith("-target"):
+                    target, _, site = raw.rpartition(":")
+                    if target and site.isascii() and site.isdecimal():
+                        raw = target.strip()
+                targets.add(raw)
     return targets
 
 
@@ -426,27 +488,25 @@ def analyze_page_framing(
     trigger_ids: set[str] | None = None,
 ) -> dict:
     """Return objective per-page framing telemetry (informational, never blocking)."""
+    if canvas[2] <= 0 or canvas[3] <= 0:
+        canvas = 0.0, 0.0, 1280.0, 720.0
     vx, vy, vw, vh = canvas
-    if vw <= 0 or vh <= 0:
-        vx, vy, vw, vh = 0.0, 0.0, 1280.0, 720.0
     canvas_area = vw * vh
     min_dim = min(vw, vh)
-    target_ids = _connector_target_ids(root)
+    elements = [
+        elem for elem in root.iter()
+        if elem is not root and not _is_hidden_or_non_visual(elem, root, parent_by_id, canvas)
+        and not _in_native_object_subtree(elem, root, parent_by_id)
+    ]
+    target_ids = _connector_target_ids(elements)
     active_triggers = set(trigger_ids or ())
     clips = _clip_map(root, parent_by_id)
 
     # 1. Collect ordinary prose text anchors outside native replacement subtrees.
     text_anchors: list[tuple[float, float]] = []
     headlines: list[tuple[float, float, float]] = []
-    for elem in root.iter():
-        if elem is root or _is_hidden_or_non_visual(elem, root, parent_by_id):
-            continue
-        if local_name(elem) != "text":
-            continue
-        if _in_native_object_subtree(elem, root, parent_by_id):
-            continue
-        content = "".join(elem.itertext()).strip()
-        if not content:
+    for elem in elements:
+        if local_name(elem) != "text" or not _has_visible_text(elem, root, parent_by_id):
             continue
         tx = _parse_float(elem.get("x", "0"))
         ty = _parse_float(elem.get("y", "0"))
@@ -458,7 +518,6 @@ def analyze_page_framing(
         if (
             font_size is not None and font_size >= 24
             and vx <= px <= vx + vw and vy <= py <= vy + 0.25 * vh
-            and (_has_visible_fill(elem, root, parent_by_id) or _has_visible_stroke(elem, root, parent_by_id))
         ):
             headlines.append((-font_size, py, px))
 
@@ -468,12 +527,7 @@ def analyze_page_framing(
     functional_frames = 0
     seen_preset_rects: set[int] = set()
 
-    for elem in root.iter():
-        if elem is root or _is_hidden_or_non_visual(elem, root, parent_by_id):
-            continue
-        if _in_native_object_subtree(elem, root, parent_by_id):
-            continue
-
+    for elem in elements:
         tag = local_name(elem)
         box: tuple[float, float, float, float] | None = None
         is_stroked = False
@@ -555,12 +609,8 @@ def analyze_page_framing(
 
     # 5. Open shared hairline rules (visible horizontal/vertical lines outside native objects & cards).
     shared_rules = 0
-    for elem in root.iter():
-        if elem is root or _is_hidden_or_non_visual(elem, root, parent_by_id):
-            continue
+    for elem in elements:
         if local_name(elem) != "line":
-            continue
-        if _in_native_object_subtree(elem, root, parent_by_id):
             continue
         if not _has_visible_stroke(elem, root, parent_by_id):
             continue
@@ -587,16 +637,12 @@ def analyze_page_framing(
     # 6. Edge-bleed photos, visible apertures, Boolean compositions and freeform geometry.
     edge_bleed_photos = 0
     non_rect_visual = False
-    for elem in root.iter():
+    for elem in elements:
         tag = local_name(elem)
         boolean = BOOLEAN_ATTR in elem.attrib or BOOLEAN_ATTR + "-expanded" in elem.attrib
         if tag != "image" and non_rect_visual:
             continue
         if tag not in _NON_RECT_SHAPES and tag != "image" and not boolean and not (clips and tag == "rect"):
-            continue
-        if elem is root or _is_hidden_or_non_visual(elem, root, parent_by_id):
-            continue
-        if _in_native_object_subtree(elem, root, parent_by_id):
             continue
         if boolean:
             non_rect_visual = True

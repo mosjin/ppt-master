@@ -81,6 +81,7 @@ from hyperlink_contract import anchor_wrapped_group, parse_hyperlink_target, svg
 from pptx_to_svg.preset_shorthand import _check_reuse, _local_use_targets, resolve_expand_targets  # noqa: E402
 from svg_to_pptx.canvas_contract import parse_project_viewbox  # noqa: E402
 from svg_to_pptx.drawingml.connectors import resolve_connector_targets  # noqa: E402
+from svg_to_pptx.native_objects.marker_attributes import LEGACY_REPLACE_WITH_ATTR, REPLACE_WITH_ATTR  # noqa: E402
 from svg_write_guard import guarded_svg_batch, reject_svg_symlinks, select_svg_pages  # noqa: E402
 from svg_xml import (  # noqa: E402
     DIAGRAM_ATTR,
@@ -334,8 +335,10 @@ def _inline_spec(stub, root, parents, targets):
         parent = parents[parent]
     top_level = parent is root
     while parent is not None:
+        if REPLACE_WITH_ATTR in parent.attrib or LEGACY_REPLACE_WITH_ATTR in parent.attrib:
+            raise ValueError("Place diagram declarations outside native replacement groups")
         if (parent is not root and not is_svg_element(parent, "g", root=root)
-                or "transform" in parent.attrib or "data-pptx-replace-with" in parent.attrib):
+                or "transform" in parent.attrib):
             raise ValueError("Place absolute diagram frames in untransformed slide groups")
         parent = parents.get(parent)
 

@@ -33,7 +33,9 @@ from .paths import (
 )
 from .spec_blocks import (
     REFERENCE_ALLOWED_SECTIONS,
+    ROMAN_SECTION_RE,
     field_rows,
+    heading_title,
     is_reference_heading,
     markdown_headings,
     markdown_lines,
@@ -98,8 +100,6 @@ _LEGACY_CANVAS_NAMES = {
     "banner": ("Horizontal Banner",),
 }
 
-_MARKDOWN_H2_RE = re.compile(r"^##[ \t]+(.+?)[ \t]*$", re.MULTILINE)
-_MARKDOWN_SUBHEADING_RE = re.compile(r"^#{3,6}[ \t]+(.+?)[ \t]*$", re.MULTILINE)
 _MARKDOWN_DATA_LINE_RE = re.compile(
     r"^[ \t]*-[ \t]+(?:\*\*)?([^:\n*]+?)(?:\*\*)?[ \t]*:[ \t]*(.*)$",
     re.MULTILINE,
@@ -210,19 +210,22 @@ def _parse_markdown_sections(
     report_duplicate_fields: bool,
 ) -> tuple[list[dict[str, object]], list[str]]:
     """Parse H2 sections, data lines, and nested headings from Markdown."""
-    headings = list(_MARKDOWN_H2_RE.finditer(text))
+    headings = [(offset, line) for offset, level, line in markdown_headings(text) if level == 2]
     sections: list[dict[str, object]] = []
     errors: list[str] = []
 
-    for index, heading_match in enumerate(headings):
-        heading_text = strip_closing_hashes(heading_match.group(1).strip())
-        body_start = heading_match.end()
-        body_end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
+    for index, (offset, heading) in enumerate(headings):
+        heading_text = heading_title(heading)
+        body_start = offset + len(heading)
+        body_end = headings[index + 1][0] if index + 1 < len(headings) else len(text)
         body = text[body_start:body_end]
         fields: dict[str, str] = {}
         field_names: dict[str, str] = {}
 
-        for field_match in _MARKDOWN_DATA_LINE_RE.finditer(body):
+        for _, line in markdown_lines(body):
+            field_match = _MARKDOWN_DATA_LINE_RE.fullmatch(line)
+            if not field_match:
+                continue
             field_name = field_match.group(1).strip()
             field_key = field_name
             if field_key in fields and report_duplicate_fields and heading_text != "forbidden":
@@ -237,14 +240,13 @@ def _parse_markdown_sections(
         sections.append(
             {
                 "heading": heading_text,
-                "offset": heading_match.start(),
+                "offset": offset,
                 "end": body_end,
                 "body": body,
                 "fields": fields,
                 "field_names": field_names,
                 "subheadings": [
-                    strip_closing_hashes(match.group(1).strip())
-                    for match in _MARKDOWN_SUBHEADING_RE.finditer(body)
+                    heading_title(line) for _, level, line in markdown_headings(body) if level >= 3
                 ],
             }
         )
@@ -899,11 +901,10 @@ def _validate_page_count(value: str, mode: str) -> int | None:
     return page_count_bounds(value)[1]
 
 
-_RESERVED_NON_REFERENCE_HEADING_RE = re.compile(
-    r"^(?:(I|II|VIII|XI)\.(?:[ \t]|$)|(Forbidden|pptx_structure|pptx_masters|pptx_layouts|page_pptx_layouts|page_layouts)\b)",
+_RESERVED_NAMED_HEADING_RE = re.compile(
+    r"^(Forbidden|pptx_structure|pptx_masters|pptx_layouts|page_pptx_layouts|page_layouts|page_rhythm)\b",
     re.IGNORECASE,
 )
-_DESIGN_ROMAN_HEADING_RE = re.compile(r"^([IVXLCDM]+)\.(?:[ \t]|$)", re.IGNORECASE)
 _BINDING_IMAGE_LINE_RE = re.compile(
     r"^[ \t]*[-*+][ \t]+(?:\*\*|__)?Images?[ \t]*\(binding\)(?:\*\*|__)?[ \t]*[:：]",
     re.IGNORECASE | re.MULTILINE,
@@ -914,7 +915,7 @@ def _validate_design_spec_headings(
     markdown_name: str,
     sections: list[dict[str, object]],
 ) -> list[str]:
-    """Reject duplicate reserved sections and illegal (Reference)/Forbidden H2 variants."""
+    """Reject duplicate reserved sections and illegal Reference headings at any depth."""
     errors: list[str] = []
     seen_reserved: dict[str, str] = {}
     for section in sections:
@@ -925,32 +926,31 @@ def _validate_design_spec_headings(
                 "use '## Forbidden' and place '(user)' at the end of each prohibition line"
             )
             continue
-        roman = _DESIGN_ROMAN_HEADING_RE.match(heading)
-        if roman:
-            sec_key = roman.group(1).upper()
-            if is_reference_heading(heading) and sec_key not in REFERENCE_ALLOWED_SECTIONS:
+        roman = ROMAN_SECTION_RE.match(heading)
+        named = _RESERVED_NAMED_HEADING_RE.match(heading)
+        if not roman and not named:
+            continue
+        sec_key = roman[1].upper() if roman else named[1].casefold()
+        if sec_key in seen_reserved:
+            label = f"§{sec_key}" if roman else sec_key
+            errors.append(
+                f"{markdown_name} schema: section '{label}' appears more than once "
+                f"('{seen_reserved[sec_key]}' and '{heading}')"
+            )
+        else:
+            seen_reserved[sec_key] = heading
+        is_ref = is_reference_heading(heading)
+        if sec_key in REFERENCE_ALLOWED_SECTIONS and (sec_key != "IX" or is_ref):
+            continue
+        if is_ref:
+            errors.append(f"{markdown_name} schema: section '{heading}' cannot use (Reference)")
+        subheadings = section["subheadings"]
+        assert isinstance(subheadings, list)
+        for title in subheadings:
+            if is_reference_heading(title):
                 errors.append(
-                    f"{markdown_name} schema: section '{heading}' cannot use (Reference)"
+                    f"{markdown_name} schema: subheading '{title}' in section '{heading}' cannot use (Reference)"
                 )
-            if sec_key in seen_reserved:
-                errors.append(
-                    f"{markdown_name} schema: section '§{sec_key}' appears more than once "
-                    f"('{seen_reserved[sec_key]}' and '{heading}')"
-                )
-            else:
-                seen_reserved[sec_key] = heading
-        elif _RESERVED_NON_REFERENCE_HEADING_RE.match(heading):
-            sec_key = heading.split()[0].casefold()
-            if is_reference_heading(heading):
-                errors.append(
-                    f"{markdown_name} schema: section '{heading}' cannot use (Reference)"
-                )
-            if sec_key in seen_reserved:
-                errors.append(
-                    f"{markdown_name} schema: section '{sec_key}' appears more than once"
-                )
-            else:
-                seen_reserved[sec_key] = heading
     return errors
 
 
@@ -1040,21 +1040,21 @@ def _validate_slides(
 
     outline = matched.get(str(slide_contract["section"]))
     outline_is_reference = outline is not None and is_reference_heading(str(outline["heading"]))
-    body = str(outline["body"]).strip() if outline else ""
+    body = str(outline["body"]) if outline else ""
     if mode == "unrestricted":
         span = (int(outline["offset"]), int(outline["end"])) if outline_is_reference and outline is not None else None
         conflicts = _unrestricted_conflicts(info, text, reference_outline_span=span)
         if conflicts:
             errors.append(f"{prefix}Outline Mode unrestricted conflicts with {', '.join(conflicts)}; use planned")
-        if outline_is_reference and _BINDING_IMAGE_LINE_RE.search(body):
+        if outline_is_reference and any(_BINDING_IMAGE_LINE_RE.match(line) for _, line in markdown_lines(body)):
             errors.append(
                 f"{prefix}Images (binding) is not allowed inside '## IX. Content Outline (Reference)'; "
                 "use Outline Mode: planned or remove (binding)"
             )
         if (
             not outline_is_reference
-            and body
-            and not re.fullmatch(r"-[ \t]+(?:\*\*)?Outline Mode(?:\*\*)?[ \t]*:[ \t]*unrestricted", body)
+            and body.strip()
+            and not re.fullmatch(r"-[ \t]+(?:\*\*)?Outline Mode(?:\*\*)?[ \t]*:[ \t]*unrestricted", body.strip())
         ):
             errors.append(
                 f"{prefix}leave §IX empty, mark it '## IX. Content Outline (Reference)', "
@@ -1086,15 +1086,10 @@ def _validate_slides(
                 "Slide numbers must be unique and consecutive from 01"
             )
         slide_body = text[slide.start:slide.end]
-        for _, level, hline in markdown_headings(slide_body):
-            if hline.strip() == slide.title.strip():
-                continue
-            if level >= 3 and is_reference_heading(hline):
-                errors.append(
-                    f"{prefix}'{slide.title}' cannot contain nested (Reference) subheading '{hline.strip()}'; "
-                    "keep Reference notes outside planned Slide blocks or use Outline Mode: unrestricted"
-                )
-        fields = {m[1]: m[2] for m in _MARKDOWN_DATA_LINE_RE.finditer(slide_body)}
+        fields = {
+            m[1]: m[2] for _, line in markdown_lines(slide_body)
+            if (m := _MARKDOWN_DATA_LINE_RE.fullmatch(line))
+        }
         for name in slide_contract["required_fields"]:
             if not _normalize_schema_value(fields.get(name, "")):
                 errors.append(f"{prefix}'{slide.title}' is missing non-empty field '{name}'")

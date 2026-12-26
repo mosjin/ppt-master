@@ -323,6 +323,18 @@ class GeometryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Expected 1 gaps"):
             g.text_stack(r, ["a", "b"], gaps=[4, 8])
 
+    def test_text_stack_prevents_item_container_override_when_constrained(self) -> None:
+        slide = Slide()
+        group = slide.group("stack")
+        box = Rect(100, 100, 400, 34)
+        for item in (("Second", {"container": slide.canvas}), {"text": "Second", "container": slide.canvas}):
+            with self.subTest(item=item):
+                with self.assertRaisesRegex(ValueError, "container"):
+                    group.text_stack(box, ["First", item], container=True)
+                self.assertEqual(len(group._content), 0)
+        result = group.text_stack(box, ["First", ("Second", {"container": slide.canvas})])
+        self.assertGreater(result.bottom, box.bottom)
+
     def test_dividers_auto_staggered_columns_and_text_stack_hardening(self) -> None:
         # 1. Staggered columns separated horizontally (overlapping vertically) get a vertical divider at x=160.
         s = Slide()

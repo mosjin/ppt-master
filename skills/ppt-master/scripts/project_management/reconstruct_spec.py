@@ -61,6 +61,7 @@ from .spec_blocks import (
     outline_mode,
     project_information,
     split_spec_blocks,
+    strip_closing_hashes,
 )
 
 
@@ -128,8 +129,9 @@ def _outline_titles(design: str) -> dict[int, str]:
         if block.kind == "outline":
             outline_is_reference = is_reference_heading(block.title)
         elif block.kind == "slide" and not outline_is_reference:
-            match = SLIDE_HEADING_RE.fullmatch(block.title.strip())
-            heading = block.title.strip()[match.end(1):].lstrip(" -:–—")
+            title = strip_closing_hashes(block.title)
+            match = SLIDE_HEADING_RE.fullmatch(title)
+            heading = title[match.end(1):].lstrip(" -:–—")
             rows = dict(field_rows(design[block.start:block.end]))
             titles[int(match[1])] = _recorded(rows.get("Title")) or _recorded(heading)
     return titles

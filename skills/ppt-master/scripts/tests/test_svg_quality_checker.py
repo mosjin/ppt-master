@@ -2154,6 +2154,120 @@ class ImagePatternSuggestionContractTests(unittest.TestCase):
             self.assertIn('planned_image_invalid_crop_policy', bad_codes)
 
 
+class FramingTelemetryTests(unittest.TestCase):
+    @staticmethod
+    def _receipt(body):
+        root = _parse_svg(body, view_box='0 0 1280 720')
+        result = {'info': {}}
+        SVGQualityChecker()._record_carrier_receipt(root, result)
+        return result['info']['carrier_receipt']
+
+    def test_nested_crop_measures_visible_pixels_in_slide_coordinates(self) -> None:
+        for x, view_box, dx, expected in (
+            (650, '0.25 0.25 0.5 0.5', 0, 0),
+            (0, '0.25 0.25 0.5 0.5', 0, 1),
+            (650, '0.25 0.25 0.5 0.5', 530, 1),
+            # The left part of this viewport lies outside the image.
+            (0, '-0.25 0.25 0.5 0.5', 0, 0),
+        ):
+            with self.subTest(x=x, view_box=view_box, dx=dx):
+                receipt = self._receipt(
+                    f'<g transform="translate({dx} 0)"><svg x="{x}" y="50" width="100" height="100" '
+                    f'viewBox="{view_box}" preserveAspectRatio="none" overflow="hidden">'
+                    '<image href="../images/a.jpg" x="0" y="0" width="1" height="1" '
+                    'preserveAspectRatio="none"/></svg></g>'
+                )
+                self.assertEqual(receipt['images']['nested_crops'], 1)
+                self.assertEqual(receipt['framing']['edge_bleed_photos'], expected)
+                self.assertEqual(receipt['framing']['non_rect_visual'], bool(expected))
+
+    def test_nested_crop_uses_inner_or_outer_clip_coordinates(self) -> None:
+        clip = 'clip-path="url(#cut)"'
+        for inner, cx, cy, r in ((True, 0.5, 0.5, 0.2), (False, 50, 100, 40)):
+            with self.subTest(inner=inner):
+                receipt = self._receipt(
+                    f'<defs><clipPath id="cut"><circle cx="{cx}" cy="{cy}" r="{r}"/></clipPath></defs>'
+                    '<svg x="0" y="50" width="100" height="100" viewBox="0.25 0.25 0.5 0.5" '
+                    'preserveAspectRatio="none" data-pptx-crop="1" overflow="hidden" '
+                    f'{"" if inner else clip}>'
+                    '<image href="a.jpg" x="0" y="0" width="1" height="1" '
+                    f'preserveAspectRatio="none" {clip if inner else ""}/></svg>'
+                )
+                self.assertEqual(receipt['framing']['edge_bleed_photos'], 0)
+                self.assertTrue(receipt['framing']['non_rect_visual'])
+
+    def test_static_uses_measure_transformed_instances_only(self) -> None:
+        receipt = self._receipt(
+            '<defs><g id="item"><circle cx="160" cy="160" r="50"/>'
+            '<rect x="50" y="220" width="300" height="130"/>'
+            '<text x="90" y="270" font-size="18">Item</text>'
+            '<image x="0" y="380" width="200" height="100" href="a.jpg"/></g></defs>'
+            '<use href="#item" x="90"/><use href="#item" x="500"/><use href="#item" opacity="0"/>'
+        )
+        framing = receipt['framing']
+        self.assertTrue(framing['non_rect_visual'])
+        self.assertEqual(framing['content_panels'], 2)
+        self.assertEqual(framing['ordinary_text_count'], 2)
+        self.assertEqual(framing['edge_bleed_photos'], 0)
+        self.assertEqual(receipt['images']['placements'], 2)
+        edge = self._receipt(
+            '<defs><image id="photo" x="200" y="380" width="200" height="100" href="a.jpg"/></defs>'
+            '<use href="#photo" x="-200"/>'
+        )
+        self.assertEqual(edge['framing']['edge_bleed_photos'], 1)
+
+    def test_only_painted_runs_make_a_text_anchor(self) -> None:
+        for paint, content, visible in (
+            ('fill-opacity="0"', 'Hidden', False),
+            ('fill="none"', '<tspan>Hidden</tspan>', False),
+            ('', '<tspan style="fill-opacity:0%">Hidden</tspan>', False),
+            ('', '<tspan fill="#11223300">Hidden</tspan>', False),
+            ('', '<tspan opacity="0"><tspan>Hidden</tspan></tspan>', False),
+            ('fill-opacity="0"', '<tspan fill-opacity="1">Visible</tspan>', True),
+            ('fill="none" stroke="#112233"', 'Outline', True),
+            ('', '<tspan fill="none">Hidden</tspan>Visible', True),
+        ):
+            with self.subTest(paint=paint, content=content):
+                framing = self._receipt(
+                    '<rect width="400" height="300"/>'
+                    f'<text x="40" y="80" font-size="26" {paint}>{content}</text>'
+                )['framing']
+                self.assertEqual(framing['content_panels'], int(visible))
+                self.assertEqual(framing['ordinary_text_count'], int(visible))
+                self.assertEqual(framing['enclosed_text_pct'], 100.0 if visible else 0.0)
+                self.assertEqual(framing['top_header_y'], 80 if visible else None)
+
+    def test_only_wholly_off_canvas_morph_states_are_excluded(self) -> None:
+        for x in (1300, 1000):
+            with self.subTest(x=x):
+                framing = self._receipt(
+                    f'<g id="next" data-pptx-morph-staging="true" data-pptx-bounds="{x} 60 400 420" '
+                    f'transform="translate({x} 60)"><g><rect width="400" height="300" stroke="#112233"/>'
+                    '<text x="40" y="80" font-size="26">Next</text></g>'
+                    '<line x1="20" y1="350" x2="220" y2="350" stroke="#112233"/></g>'
+                )['framing']
+                for key in ('content_panels', 'stroked_panels', 'ordinary_text_count', 'shared_rules'):
+                    self.assertEqual(framing[key], int(x < 1280), key)
+
+    def test_connector_ids_keep_colons_except_legacy_site_suffix(self) -> None:
+        for start, end in (
+            ('start-shape-id="flow:root:2"', 'end-shape-id="flow:end"'),
+            ('start-target="flow:root:2:3"', 'end-target="flow:end"'),
+        ):
+            with self.subTest(start=start):
+                framing = self._receipt(
+                    '<rect id="flow:root:2" x="60" y="120" width="240" height="140" stroke="#222"/>'
+                    '<text x="80" y="150">Start</text>'
+                    '<rect id="flow:end" x="540" y="120" width="240" height="140" stroke="#222"/>'
+                    '<text x="560" y="150">End</text>'
+                    f'<line data-pptx-object="connector" data-pptx-{start} data-pptx-{end} '
+                    'data-pptx-start-site="3" data-pptx-end-site="1" x1="300" y1="190" x2="540" y2="190"/>'
+                )['framing']
+                self.assertEqual(framing['functional_frames'], 2)
+                self.assertEqual(framing['stroked_panels'], 0)
+                self.assertEqual(framing['enclosed_text_pct'], 0.0)
+
+
 class AggregatedProjectErrorSummaryTests(unittest.TestCase):
     def test_project_level_errors_do_not_inflate_files_with_errors(self) -> None:
         import io

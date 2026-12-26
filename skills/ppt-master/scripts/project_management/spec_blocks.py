@@ -31,7 +31,7 @@ _HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*)|[ \t]*)$")
 _SUBHEADING_RE = re.compile(r"^ {0,3}(#{3,6})[ \t]+(.+?)[ \t]*$")
 _CLOSING_HASHES_RE = re.compile(r"[ \t]+#+[ \t]*$")
 _FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-_SECTION_RE = re.compile(r"^([IVXLCDM]+)\.(?:[ \t]|$)", re.IGNORECASE)
+ROMAN_SECTION_RE = re.compile(r"^([IVXLCDM]+)(?:\.(?:[ \t]|$)|$)", re.IGNORECASE)
 _REFERENCE_HEADING_RE = re.compile(r"\(reference\)[ \t]*$", re.IGNORECASE)
 _TRAILING_SPACE_RE = re.compile(r"[ \t\r\n]*$")
 
@@ -66,8 +66,8 @@ def template_spec_paths(directory: Path) -> list[Path]:
     return qualified
 
 
-def _slide_match(line: str):
-    return SLIDE_HEADING_RE.fullmatch(line.strip(" \t"))
+def _slide_match(line: str, pattern: re.Pattern[str] = SLIDE_HEADING_RE):
+    return pattern.fullmatch(strip_closing_hashes(line))
 
 
 @dataclass(frozen=True)
@@ -172,10 +172,10 @@ def image_resource_rows(body: str) -> Iterator[dict[str, str]]:
 
 def project_information(text: str) -> dict[str, str]:
     """Read §I without matching similarly named fields in later sections."""
-    headings = [(offset, line.strip()) for offset, level, line in markdown_headings(text) if level == 2]
+    headings = [(offset, heading_title(line)) for offset, level, line in markdown_headings(text) if level == 2]
     starts = [
         i for i, (_, title) in enumerate(headings)
-        if re.fullmatch(r"##[ \t]+I\. Project Information", title, re.I)
+        if title.casefold() == "i. project information"
     ]
     if len(starts) != 1:
         return {}
@@ -198,10 +198,14 @@ def strip_closing_hashes(title: str) -> str:
     return _CLOSING_HASHES_RE.sub("", title.strip()).strip()
 
 
+def heading_title(line: str) -> str:
+    """Return the heading text without indentation or opening and closing ATX hashes."""
+    return strip_closing_hashes(line.lstrip(" ").lstrip("#"))
+
+
 def is_reference_heading(line: str) -> bool:
     """Return whether a Markdown heading carries the non-binding (Reference) tag."""
-    text = line.lstrip(" ").lstrip("#").strip()
-    return bool(_REFERENCE_HEADING_RE.search(strip_closing_hashes(text)))
+    return bool(_REFERENCE_HEADING_RE.search(heading_title(line)))
 
 
 def strip_reference_subsections(body: str) -> str:
@@ -235,11 +239,12 @@ def page_count_bounds(value: str) -> tuple[int, int | None]:
     raise ValueError("Page Count must be a positive integer, an ordered range A-B, or unrestricted")
 
 
-def split_spec_blocks(text: str) -> SpecBlocks:
+def split_spec_blocks(text: str, *, slide_heading_re: re.Pattern[str] = SLIDE_HEADING_RE) -> SpecBlocks:
     """Partition raw text; preamble + all block slices is exactly the input.
 
     H2 sections are blocks. In section IX each H3-H6 Slide and each non-Slide
     H3 Part heading starts a separate block. Parts are numbered by occurrence.
+    Native-ready reconciliation also accepts legacy Slide title separators.
     Duplicate keys receive occurrence suffixes so malformed specs remain readable.
     """
     starts: list[tuple[int, str, str, str, str]] = []
@@ -247,12 +252,12 @@ def split_spec_blocks(text: str) -> SpecBlocks:
     section = ""
     part_number = 0
     for offset, level, line in markdown_headings(text):
-        title = strip_closing_hashes(line.lstrip(" ").lstrip("#").strip())
+        title = heading_title(line)
         if level == 2:
-            match = _SECTION_RE.match(title)
+            match = ROMAN_SECTION_RE.match(title)
             section = match[1].upper() if match else title
             kind, key = ("outline", "section:IX") if section == "IX" else ("section", f"section:{section}")
-        elif section == "IX" and (match := _slide_match(line)):
+        elif section == "IX" and (match := _slide_match(line, slide_heading_re)):
             kind, key = "slide", f"slide:{int(match[1]):02d}"
         elif section == "IX" and level == 3:
             part_number += 1

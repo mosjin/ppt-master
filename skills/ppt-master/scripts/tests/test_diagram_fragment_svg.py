@@ -348,6 +348,30 @@ class DiagramFragmentTests(unittest.TestCase):
         self.assertIsNotNone(xml.find(".//a:outerShdw", NS))
         self.assertIn("R&D", "".join(xml.itertext()))
 
+    def test_expand_rejects_native_replacement_ancestors_during_preflight(self) -> None:
+        page = self.project / "svg_output/01_flow.svg"
+        stub = _diagram_stub(_spec())
+        for attr in ("data-pptx-replace-with", "data-pptx-native"):
+            with self.subTest(attr=attr):
+                original = _diagram_page(f'<g {attr}="formula"><g>{stub}</g></g>')
+                page.write_bytes(original)
+                code, out, err = _invoke("expand", str(page), "--check")
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("native replacement", json.loads(err)["error"])
+                self.assertEqual(page.read_bytes(), original)
+
+    def test_expand_preserves_comments_and_link_on_wrapped_diagram(self) -> None:
+        page = self.project / "svg_output/01_flow.svg"
+        stub = _diagram_stub(_spec())
+        page.write_bytes(_diagram_page(f'<a href="https://example.org/"><!-- click -->{stub}</a>'))
+        code, out, err = _invoke("expand", str(page))
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(json.loads(out)["expanded"], 1)
+        self.assertIn(b'<a href="https://example.org/"><!-- click -->', page.read_bytes())
+        slide, _, links, *_ = convert_svg_to_slide_shapes(page, resource_root=self.project)
+        self.assertEqual(links[0]["target"], "https://example.org/")
+        self.assertIn("Deliver", "".join(ET.fromstring(slide).itertext()))
+
     def test_expand_lifts_nested_gradients_and_preserves_wordcloud_weights(self) -> None:
         variants = _wave_four()
         cloud = variants["wordcloud"]
@@ -404,6 +428,7 @@ class DiagramFragmentTests(unittest.TestCase):
             (_diagram_stub(_spec(), attrs='data-pptx-bounds="0 0 600 480"'), "frame"),
             (_diagram_stub(_spec(), attrs='href="javascript:bad"'), "hyperlink"),
             (f'<g transform="translate(1)">{stub}</g>', "untransformed"),
+            (f'<a href="#slide-1"><!-- click -->{stub}<g/></a>', "untransformed"),
             (stub + '<use href="#flow"/>', "<use>"),
             (stub + stub, "Duplicate id"),
         ):

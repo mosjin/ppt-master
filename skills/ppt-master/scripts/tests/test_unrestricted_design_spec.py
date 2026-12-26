@@ -652,6 +652,22 @@ class UnrestrictedConsumerTests(unittest.TestCase):
             else:
                 self.assertEqual(issues, [])
 
+    def test_planned_binding_ignores_fenced_registered_and_unknown_images(self) -> None:
+        from svg_quality.checker import SVGQualityChecker
+
+        spec = PLANNED + """
+```md
+- Images (binding): example.jpg, fake.jpg
+```
+- **Images (binding)**: proof.png
+"""
+        missing = {}
+        bindings = SVGQualityChecker._extract_binding_outline_images(
+            spec, [{"Filename": "example.jpg"}, {"Filename": "proof.png"}], unregistered=missing,
+        )
+        self.assertEqual(bindings, {2: {"proof.png"}})
+        self.assertEqual(missing, {})
+
     def test_binding_uses_longest_registered_filename_with_exact_boundaries(self) -> None:
         from PIL import Image
         from svg_quality.checker import SVGQualityChecker
@@ -1277,6 +1293,98 @@ Keep surfaces light and unboxed.
         bare_unrestricted = MINIMAL + OUTLINE
         errors = validate_markdown_text(bare_unrestricted, SCHEMA_DIR / "design_spec.schema.json", markdown_path=self.design)
         self.assertTrue(errors)
+
+    def test_reserved_sections_reject_reference_subheadings_before_projection(self) -> None:
+        images = """
+## VIII. Image Resource List
+  ### Suggested assets (Reference) ###
+| Filename | Content | Crop Policy | Acquire Via | Status |
+| --- | --- | --- | --- | --- |
+| a.png | X | no-crop | user | Existing |
+"""
+        for spec in (
+            MINIMAL + images,
+            MINIMAL + images.replace("VIII. Image Resource List", "VIII"),
+            MINIMAL.replace("## I. Project Information", "## I. Project Information\n#### Details (reference)"),
+            MINIMAL + "###### Canvas ideas (Reference)\n",
+            MINIMAL + "## XI. Prohibitions\n##### Draft (Reference)\n",
+            MINIMAL + "## Forbidden\n### Draft (Reference)\n",
+            MINIMAL + "## pptx_structure\n### Draft (Reference)\n- mode: flat\n",
+            MINIMAL + "## page_rhythm\n### Draft (Reference)\n- P01: dense\n",
+        ):
+            with self.subTest(section=spec.splitlines()[-1]):
+                self.design.write_text(spec, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, r"subheading .*\(Reference\)"):
+                    compile_lock(self.project)
+                self.assertFalse(self.lock.exists())
+
+    def test_planned_outline_rejects_reference_parts_slides_and_descendants(self) -> None:
+        spec = PLANNED.replace(
+            "#### Slide 01 - Heading",
+            "#### Slide 01 - Heading\n- **Rhythm**: dense\n- **Native-ready**: trend=yes",
+        )
+        for old, new in (
+            ("### Part 1 - Results", "### Part 1 - Results (Reference)"),
+            ("#### Slide 01 - Heading", "  #### Slide 01 - Heading (Reference) ####"),
+            ("#### Slide 02 - Result", "#### Slide 02 - Result\n###### Notes (reference)"),
+        ):
+            with self.subTest(heading=new):
+                self.design.write_text(spec.replace(old, new), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, r"subheading .*\(Reference\)"):
+                    compile_lock(self.project)
+                self.assertFalse(self.lock.exists())
+
+    def test_atx_indentation_and_hashes_preserve_lock_fields(self) -> None:
+        spec = MINIMAL.replace("## I. Project Information", "   ## I. Project Information ##") + """
+  ## III. Visual Theme ##
+   ### Color Scheme ###
+- **Accent**: #112233
+  ### Theme Style (Reference) ###
+- **Mode**: briefing
+  ## Forbidden ##
+~~~md
+- No icons (user)
+~~~
+- No logos (user)
+"""
+        self.design.write_text(spec, encoding="utf-8")
+        compile_lock(self.project)
+        lock = parse_spec_lock(self.lock)
+        self.assertEqual(lock["colors"], {"accent": "#112233"})
+        self.assertNotIn("mode", lock)
+        self.assertIn("- No logos (user)", self.lock.read_text(encoding="utf-8"))
+        self.assertNotIn("- No icons (user)", self.lock.read_text(encoding="utf-8"))
+        self.assertEqual(validate_project_artifacts(self.project), ([], []))
+
+    def test_reference_outline_respects_indentation_and_ignores_fenced_bindings(self) -> None:
+        for prefix, example in (
+            ("  ", ""),
+            ("", "  ~~~md\n  - **Images (binding)**: example.png\n  ~~~\n"),
+            ("", "```md\n## Forbidden (user)\n```\n"),
+        ):
+            with self.subTest(prefix=prefix, example=example):
+                spec = MINIMAL + f"{prefix}## IX. Content Outline (Reference) ##\n" + example
+                self.design.write_text(spec + "#### Slide 01 - Draft\n- **Rhythm**: dense\n", encoding="utf-8")
+                compile_lock(self.project)
+                self.assertNotIn("page_rhythm", parse_spec_lock(self.lock))
+                self.assertEqual(validate_project_artifacts(self.project), ([], []))
+
+    def test_indented_forbidden_variant_cannot_hide_user_prohibition(self) -> None:
+        self.design.write_text(MINIMAL + "  ## Forbidden (user)\n- No logos (user)\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "use '## Forbidden'"):
+            compile_lock(self.project)
+        self.assertFalse(self.lock.exists())
+
+    def test_fenced_examples_neither_supply_required_fields_nor_restrict_the_outline(self) -> None:
+        spec = PLANNED.replace(
+            "- **Relationships**: none",
+            "```md\n##### Example (Reference)\n- **Relationships**: none\n```",
+        )
+        self.design.write_text(spec, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "missing non-empty field 'Relationships'"):
+            compile_lock(self.project)
+        self.design.write_text(spec.replace("```md", "- **Relationships**: none\n```md"), encoding="utf-8")
+        compile_lock(self.project)
 
     def test_reference_security_and_downstream_consumers_hardening(self) -> None:
         from project_management.reconstruct_spec import _outline_titles

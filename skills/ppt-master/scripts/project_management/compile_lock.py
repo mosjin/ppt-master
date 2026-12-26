@@ -35,8 +35,11 @@ from .project_specs import (
 from .spec_blocks import (
     REFERENCE_ALLOWED_SECTIONS,
     field_rows,
+    heading_title,
     image_resource_rows,
     is_reference_heading,
+    markdown_headings,
+    markdown_lines,
     outline_mode,
     project_information,
     split_spec_blocks,
@@ -104,9 +107,12 @@ def _theme(body: str) -> dict[str, dict[str, str]]:
     for row in _table_rows(body):
         if color := row.get("hex"):
             _add(result["colors"], color_role(row.get("role", "")), color)
-    scheme = re.search(r"^###\s+Color Scheme[ \t]*$(.*?)(?=^###|\Z)", body, re.I | re.M | re.S)
-    if scheme:
-        bullets = "\n".join(line for line in scheme[1].splitlines() if line.strip().startswith("- "))
+    headings = list(markdown_headings(body))
+    for index, (offset, level, heading) in enumerate(headings):
+        if level != 3 or heading_title(heading).casefold() != "color scheme":
+            continue
+        end = headings[index + 1][0] if index + 1 < len(headings) else len(body)
+        bullets = "\n".join(line for _, line in markdown_lines(body[offset:end]) if line.strip().startswith("- "))
         for label, value in field_rows(bullets):
             if _fixed(value):
                 _add(result["colors"], color_role(label), value)
@@ -352,9 +358,9 @@ def render_lock(design: str, project: Path) -> str:
     lines.extend(("", "## forbidden"))
     lines.extend(f"- {row}" for row in current_spec_lock_forbidden())
     for section in ("Forbidden", "XI"):
-        for line in sections.get(section, "").splitlines()[1:]:
+        for offset, line in markdown_lines(sections.get(section, "")):
             row = line.strip()
-            if not row:
+            if offset == 0 or not row:
                 continue
             if not re.fullmatch(r"- \S.*\s+\(user\)", row):
                 raise ValueError(f"design_spec.md Forbidden: expected '- <rule> (user)', found {row!r}")

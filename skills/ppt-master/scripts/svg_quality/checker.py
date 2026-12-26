@@ -41,6 +41,7 @@ from project_management.spec_blocks import (
     TEMPLATE_SPEC_NAME_RE as _TEMPLATE_SPEC_NAME_RE,
     image_resource_rows,
     is_reference_heading,
+    markdown_lines,
     outline_mode,
     project_information,
     split_spec_blocks,
@@ -3984,7 +3985,8 @@ class SVGQualityChecker:
                 if raw_marker and raw_marker != 'none':
                     marker_counts[position] += 1
 
-        image_receipt = self._carrier_image_receipt(root)
+        working_root, working_parents, images = self._visible_image_elements(root)
+        image_receipt = self._carrier_image_receipt(working_root, working_parents, images)
         viewbox = _parse_viewbox_values(root.get('viewBox', ''))
         framing_canvas = (
             (viewbox[0], viewbox[1], viewbox[2], viewbox[3])
@@ -3996,7 +3998,7 @@ class SVGQualityChecker:
             'images': image_receipt,
             'icons': icon_count,
             'effects': self._carrier_effect_receipt(root, parent_by_id),
-            'framing': frame_density.analyze_page_framing(root, parent_by_id, framing_canvas),
+            'framing': frame_density.analyze_page_framing(working_root, working_parents, framing_canvas),
             'geometry': {
                 'svg_elements': dict(geometry_counts),
                 'preset_shapes': sum(preset_names.values()),
@@ -4234,9 +4236,13 @@ class SVGQualityChecker:
             # Contract checks own malformed geometry and its diagnostics.
             return False
 
-    def _carrier_image_receipt(self, root: ET.Element) -> Dict:
+    def _carrier_image_receipt(
+        self,
+        working_root: ET.Element,
+        parent_by_id: Dict[int, ET.Element],
+        images: List[ET.Element],
+    ) -> Dict:
         """Summarize visible placements, image treatments and frame share."""
-        working_root, parent_by_id, images = self._visible_image_elements(root)
         viewbox = _parse_viewbox_values(working_root.get('viewBox') or '')
         canvas_area = (
             abs(viewbox[2] * viewbox[3])
@@ -11834,7 +11840,10 @@ class SVGQualityChecker:
             if block.kind != 'slide' or outline_is_reference:
                 continue
             number = int(block.key.split(':')[1].partition('~')[0])
-            for match in binding_re.finditer(spec_text, block.start, block.end):
+            for _, line in markdown_lines(spec_text[block.start:block.end]):
+                match = binding_re.fullmatch(line)
+                if not match:
+                    continue
                 if file_re is not None:
                     bound.setdefault(number, set()).update(file_re.findall(match[1]))
                 if unregistered is not None:

@@ -2083,7 +2083,10 @@ class Group:
         valign: str = "top",
         container: bool = False,
     ) -> TextStackResult:
-        """Stack measured text items vertically inside an invisible region (no visible box)."""
+        """Stack measured text vertically in an invisible region.
+
+        With container=True the region bounds every item and rejects item-level containers.
+        """
         box = region if isinstance(region, Rect) else Rect(*region)
         if not items:
             raise ValueError("Supply at least one item to text_stack()")
@@ -2124,8 +2127,10 @@ class Group:
                 raise ValueError("Each text_stack item must be str, (content, style), spans list, or dict")
             if style.get("rotate"):
                 raise ValueError("text_stack() does not support rotated items; place rotated text with g.text()")
-            if container and "container" in style and not style["container"]:
-                raise ValueError("Cannot disable container check on an item when text_stack(container=True)")
+            if container:
+                if "container" in style:
+                    raise ValueError("Omit item containers when using text_stack(container=True)")
+                style["container"] = box
             raw_italic = style.get("italic", False)
             if not isinstance(raw_italic, bool):
                 raise ValueError("italic must be a boolean")
@@ -2165,13 +2170,9 @@ class Group:
                 item_align = _text_align(item_style.pop("align", align))
                 item_style.pop("valign", None)
                 item_style.pop("box_h", None)
-                item_container = item_style.pop("container", box if container else None)
                 x = {"start": box.x, "middle": box.cx, "end": box.right}[item_align]
                 tops.append(cur_y)
-                bottom_y = self.text(
-                    x, cur_y, box.w, content, spans=spans, align=item_align,
-                    container=item_container, **item_style,
-                )
+                bottom_y = self.text(x, cur_y, box.w, content, spans=spans, align=item_align, **item_style)
                 bottoms.append(bottom_y)
                 if idx < len(step_gaps):
                     cur_y = bottom_y + step_gaps[idx]
