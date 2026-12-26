@@ -92,18 +92,25 @@ Notes:
 - Files already under `projects/` move into `sources/` by default. Pass `--copy`
   to preserve them in place.
 - `--move` and `--copy` are mutually exclusive.
-- In Guided Mode, `design_spec.md` is the source of truth. Record confirmed constraints
-  in normal headings and mark AI-authored unrestricted sections or subsections
-  `(Reference)` (or leave them blank/omitted). `compile-lock` skips every `(Reference)`
-  H2 section (`§III`–`§VII`, `§IX`, `§X`) and `(Reference)` H3–H6 subsection so only
-  explicit restrictions enter `spec_lock.md`. In §I, `Outline Mode` defaults to
-  `planned` for older specs. An `unrestricted` outline accepts an omitted §IX or a
-  mutable `## IX. Content Outline (Reference)` working outline without locking slide
-  count or `page_rhythm` (a planned outline rejects `(Reference)` on §IX). `compile-lock`
-  validates the spec and atomically derives `spec_lock.md`. Its JSON receipt lists the
-  path, outline mode, page count and which sections are locked or unrestricted.
-  Both explicit outline modes require non-empty `Required Coverage`,
-  `AI Image Acquisition Path`, `Spec Refinement`,
+- In Guided Mode, `design_spec.md` is the source of truth. New runs write the full
+  10-section plan: record confirmed constraints in normal headings and mark
+  AI-authored unrestricted sections or subsections `(Reference)` (older specs may
+  omit unrestricted sections). `compile-lock` skips every `(Reference)` H2 section
+  in the allowed set (`§III`–`§VII`, `§IX` when `Outline Mode: unrestricted`, and
+  `§X`) and `(Reference)` H3–H6 subsections inside `§III`–`§VII` and `§X` (including
+  CommonMark closing-hash headings and case-insensitive `(Reference)` suffixes) so
+  only explicit restrictions enter `spec_lock.md`. Illegal `(Reference)` tags on
+  reserved sections (`§I`, `§II`, `§VIII`, `§XI`, `## Forbidden`, `## pptx_*`,
+  `## page_*`), duplicate reserved H2 sections, nested `(Reference)` subheadings
+  inside planned `§IX` Slide blocks, or `Images (binding)` inside a Reference `§IX`
+  fail validation before lock compilation. In §I, `Outline Mode` defaults to
+  `planned` for older specs. An `unrestricted` outline accepts a mutable
+  `## IX. Content Outline (Reference)` working outline (or an omitted §IX in older
+  specs) without locking slide count or `page_rhythm` (a planned outline rejects
+  `(Reference)` on §IX). `compile-lock` validates the spec and atomically derives
+  `spec_lock.md`. Its JSON receipt lists the path, outline mode, page count and
+  which sections are locked or unrestricted. Both explicit outline modes require
+  non-empty `Required Coverage`, `AI Image Acquisition Path`, `Spec Refinement`,
   `Speaker Notes`, `Custom Animations` and `Narration Audio` in §I.
   Write each prohibition under `## Forbidden` as `- <rule> (user)`.
 - For structured reuse, record `Template Reuse Scope` (`layout` or `mirror`)

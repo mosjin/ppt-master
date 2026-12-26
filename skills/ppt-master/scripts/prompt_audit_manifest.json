@@ -230,7 +230,7 @@
         "skills/ppt-master/templates/charts/chart-vocabulary.md",
         "skills/ppt-master/templates/tables/table-vocabulary.md"
       ],
-      "max_tokens": 14000
+      "max_tokens": 20000
     },
     "stage.generate.planning.style-catalogs": {
       "description": "Combined upper bound for all mode, visual-style and image-rendering leaves. Guided Mode loads individual leaves on demand after reading the indexes.",
@@ -292,7 +292,7 @@
       "max_tokens": 115000
     },
     "route.generate.quick-generate.style-reference": {
-      "description": "Quick Mode free design with on-demand visual-style and mode indexes, up to three selected visual styles and one mode.",
+      "description": "Quick Mode free design with on-demand visual-style and mode indexes, exploring at least three relevant visual styles (representative 3-leaf audit bound) and one mode.",
       "scope": "cumulative",
       "include": [
         "route.generate.quick-generate"
@@ -319,10 +319,10 @@
           "registry": "modes"
         }
       ],
-      "max_tokens": 52000
+      "max_tokens": 45000
     },
     "route.generate.quick-generate.style-reference.default-motion": {
-      "description": "Quick Mode with selective style references, speaker notes and default custom animations. Ceiling raised for plan-core.md inclusion.",
+      "description": "Quick Mode with open style exploration (representative 3-leaf bound), speaker notes and default custom animations. Ceiling raised after BUDGET_LOAD_SET reported 57118 tokens following plan-core.md inclusion.",
       "scope": "cumulative",
       "include": [
         "route.generate.quick-generate.style-reference",
@@ -469,12 +469,14 @@
       "max_tokens": 150000
     },
     "route.generate.planning-image": {
-      "description": "Generate-PPTX planning context after a non-none image source is proposed or confirmed; the image decision authority and shared image-layout vocabulary are already in the fixed planning context (geometry math remains Executor's).",
+      "description": "Generate-PPTX planning context after a non-none image source is proposed or confirmed; loads strategist-image.md alongside the fixed planning context (geometry math remains Executor's).",
       "scope": "cumulative",
       "include": [
         "route.generate.planning"
       ],
-      "files": [],
+      "files": [
+        "skills/ppt-master/references/strategist-image.md"
+      ],
       "max_tokens": 130000
     },
     "route.generate.planning-formula": {
@@ -640,7 +642,7 @@
       "max_tokens": 195000
     },
     "route.generate.flat-no-image.style-reference": {
-      "description": "Guided Mode free design reuses the planning indexes and reads up to two visual styles and one mode before authoring.",
+      "description": "Guided Mode free design reuses the planning indexes and explores at least three relevant visual styles (representative 3-leaf audit bound) plus one mode before authoring. Ceiling raised after BUDGET_LOAD_SET reported 52723 tokens following plan-core.md inclusion and 3-leaf exploration.",
       "scope": "cumulative",
       "include": [
         "route.generate.flat-no-image"
@@ -651,7 +653,7 @@
           "exclude": [
             "*/_index.md"
           ],
-          "select": 2,
+          "select": 3,
           "load_event": "guided-selected-visual-style-bases",
           "registry": "visual-styles"
         },
@@ -665,7 +667,7 @@
           "registry": "modes"
         }
       ],
-      "max_tokens": 52000
+      "max_tokens": 58000
     },
     "route.generate.flat-formula": {
       "description": "Guided Mode flat Generate-PPTX context with direct PowerPoint-native formula marker authoring and no image branch. Ceiling raised after BUDGET_LOAD_SET reported 179089 tokens.",
@@ -2465,7 +2467,7 @@
             {
               "path": "skills/ppt-master/references/artifact-ownership.md",
               "role": "reference",
-              "fingerprint": "de893bf69646",
+              "fingerprint": "6e7601c18f0a",
               "reason": "This ownership matrix records how planning and confirmation fields propagate across artifacts."
             },
             {
@@ -2477,7 +2479,7 @@
             {
               "path": "skills/ppt-master/references/strategist.md",
               "role": "producer",
-              "fingerprint": "816c238b0828",
+              "fingerprint": "dab723e6a646",
               "reason": "Strategist maps confirmed restrictions and defaults into design_spec.md."
             },
             {
@@ -2489,7 +2491,7 @@
             {
               "path": "skills/ppt-master/templates/design_spec_reference.md",
               "role": "reference",
-              "fingerprint": "f715fded6a86",
+              "fingerprint": "bd9f0bf0bbeb",
               "reason": "This reference mirrors the design_spec.md owner grammar and boundary."
             },
             {
@@ -2501,7 +2503,7 @@
             {
               "path": "skills/ppt-master/workflows/generate-pptx.md",
               "role": "producer",
-              "fingerprint": "dd123c5ecc5a",
+              "fingerprint": "6958b987783f",
               "reason": "Guided Mode orchestrates confirmation persistence and conditional planning branches using this field."
             },
             {
@@ -2571,7 +2573,7 @@
             {
               "path": "skills/ppt-master/workflows/generate-pptx.md",
               "role": "producer",
-              "fingerprint": "1ca27139b873",
+              "fingerprint": "dc361a016430",
               "reason": "Guided Mode orchestrates confirmation persistence and conditional planning branches using this field."
             }
           ]
@@ -2787,7 +2789,7 @@
             {
               "path": "skills/ppt-master/references/confirm-surface.md",
               "role": "producer",
-              "fingerprint": "56119eaa2709",
+              "fingerprint": "b16a0800735e",
               "reason": "The confirmation surface produces and validates this field across Stage 1 and Stage 2 payloads."
             },
             {
@@ -2799,7 +2801,7 @@
             {
               "path": "skills/ppt-master/workflows/generate-pptx.md",
               "role": "producer",
-              "fingerprint": "a9a6bd17a45f",
+              "fingerprint": "35b104f506a8",
               "reason": "Guided Mode orchestrates confirmation persistence and conditional planning branches using this field."
             }
           ]

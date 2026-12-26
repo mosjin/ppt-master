@@ -96,12 +96,12 @@ Every `tabler-outline` placeholder carries an explicit `stroke-width` on its `<u
 | Style | Geometry |
 |---|---|
 | `card` | Bordered, lightly rounded rectangle |
-| `top-rule` | Borderless surface with a top stripe (pass node `"fill": "none"` for an open stripe over the slide canvas) |
-| `left-accent` | Borderless surface with a left stripe (pass node `"fill": "none"` for an open stripe over the slide canvas) |
+| `top-rule` | Borderless surface with a top stripe (pass node `"fill": "none"` on card-based layouts for an open stripe over the slide canvas) |
+| `left-accent` | Borderless surface with a left stripe (pass node `"fill": "none"` on card-based layouts for an open stripe over the slide canvas) |
 | `pill` | Capsule with centered text and room for the caps |
 | `chevron` | Native Office chevron with inset text |
 | `homePlate` | Native Office pentagon with a flat back and pointed front |
-| `minimal-line` | Hairline frame, unfilled unless the node supplies `fill` |
+| `minimal-line` | Hairline frame, unfilled unless the node supplies `fill` (accepts `"fill": "none"` on card-based layouts) |
 | `badge-card` | Rounded tinted card with a circular medallion across the leading edge |
 | `icon-medallion` | Centered disc and halo above a borderless, centered title and body |
 | `ribbon-step` | Saturated title band and contrasting step badge over a tinted body |
@@ -113,7 +113,7 @@ Every `tabler-outline` placeholder carries an explicit `stroke-width` on its `<u
 | `done-list` | Filled circle and native check stroke for `true`, muted hollow ring for `false`, beside the title and description |
 | `candy-card` | Rounded accent cap with white title and optional badge or icon, above a light body panel |
 
-The last five card styles can be mixed per node in ordinary item slots and the specialized callouts described below. Fixed layouts reject these styles on roadmaps, ascending steps, diamond zigzags, winding roads, overlapping ribbons, segmented rings, circular quadrants, pyramids, mirror bars, opposing arrows and Venn diagrams. Fixed slots include mind map roots, architecture containers, decision diamonds and circle-arrow centers. Inspect `describe` for the allowed styles before choosing a slot.
+The last five card styles can be mixed per node in ordinary item slots and the specialized callouts described below. Fixed layouts reject these styles on roadmaps, ascending steps, diamond zigzags, winding roads, overlapping ribbons, segmented rings, circular quadrants, pyramids, mirror bars, opposing arrows and Venn diagrams. Fixed slots include mind map roots, architecture containers, decision diamonds and circle-arrow centers. Transparent `"fill": "none"` is likewise accepted only on card-based layouts with `top-rule`, `left-accent`, or `minimal-line` nodes (omitting the backing rectangle and leaving narrow open accent stripes unbound to connectors); fixed structural variants such as `pyramid`, `roadmap`, `ascending-steps`, `zigzag-diamonds`, and rings reject `"fill": "none"`. Inspect `describe` for the allowed styles before choosing a slot.
 
 A medallion uses the prepared icon, a single-line badge, or a two-digit index, in that order. If both are supplied, the icon sits inside the disc and the badge stays with the text. Use short badges. The disc expands to enclose the full measured label. Specialized compositions such as circular panels, milestone tracks and pyramid tiers own their own surfaces and badge positions.
 

@@ -34,9 +34,14 @@
 | viewBox | `{{VIEWBOX}}` |
 
 <!--
-Optional restricted sections: keep ONLY sections explicitly restricted by the user,
-reference_doc, or an installed template; delete every unrestricted section before
-running `project_manager.py compile-lock <project_path>`.
+For new Guided Mode runs, author the full 10-section plan below: keep explicitly
+restricted sections and subsections (from the user, reference_doc, or an installed
+template) in normal headings, and append `(Reference)` to AI-authored unrestricted
+sections or subsections (§III–§VII, §X, and `## IX. Content Outline (Reference)`
+when `Outline Mode: unrestricted`). Never tag §I, §II, §VIII, or `## Forbidden`
+as `(Reference)`. Older specs may omit unrestricted sections. Run
+`project_manager.py compile-lock <project_path>` after authoring so only explicit
+restrictions compile into `spec_lock.md`.
 
 ## III. Visual Theme
 
@@ -80,7 +85,7 @@ running `project_manager.py compile-lock <project_path>`.
 | Filename | Content | Crop Policy | Acquire Via | Status |
 | --- | --- | --- | --- | --- |
 
-<!-- Outline Mode: planned ONLY (omit §IX when Outline Mode is unrestricted) -->
+<!-- Binding outline when Outline Mode: planned; use `## IX. Content Outline (Reference)` for a mutable working outline when Outline Mode: unrestricted -->
 ## IX. Content Outline
 ### Part 1: [Section Title]
 

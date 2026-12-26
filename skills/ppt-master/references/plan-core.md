@@ -2,7 +2,7 @@
 
 Both Generate routes think through all ten `design_spec` dimensions before asset acquisition or slide authoring, while treating first-pass open thinking as a mutable **Reference** that may evolve on canvas:
 - [Quick Mode](../workflows/profiles/quick-generate.md) §2 executes this full planning pass silently in active context without writing `design_spec.md`/`spec_lock.md` or pausing.
-- [Guided Mode](../workflows/generate-pptx.md) Step 4 adds interactive confirmation and writes the full 10-section `design_spec.md` ([Strategist](./strategist.md)), marking AI-proposed open sections/subsections `(Reference)` so `compile-lock` locks **only** explicit user/template restrictions, `§VIII` prepared assets, `## Forbidden (user)`, and `§IX` when a planned outline is active.
+- [Guided Mode](../workflows/generate-pptx.md) Step 4 adds interactive confirmation and writes the full 10-section `design_spec.md` ([Strategist](./strategist.md)), marking AI-proposed open sections/subsections `(Reference)` so `compile-lock` locks **only** explicit user/template restrictions, `§VIII` prepared assets, `## Forbidden` (each rule ending with `(user)`), and `§IX` when a planned outline is active.
 
 Honor source facts, prepared resources and explicit restrictions. With a `planned` outline, §IX content, `Relationships`, roster and rhythm bind; under `unrestricted` or `(Reference)` sections, initial choices stay starting blueprints that Executor adapts freely on canvas without upstream repair. Macro `Composition`, motif and pattern hints remain flexible References unless marked `(binding)`.
 
@@ -81,7 +81,7 @@ Sources: `none` (no meaningful image job), `provided` (user/extracted authoritat
 - **Hard rule — credentials never decide image need**: never choose `none` or drop a planned role because of missing `IMAGE_BACKEND` or stock credentials; do not probe providers during planning (acquisition checks capability first). Default AI path recommendation is `auto` unless user specifies otherwise.
 - **Visual grounding, source hygiene & per-image source**: honor explicit no-image rules; otherwise ground real subjects/places/products with `provided`/`web` and use `ai` where invented/stylized imagery genuinely elevates the page. When reviewing extracted webpage or document images (`provided`), drop trailing ads, book promos, QR codes, and irrelevant boilerplate rather than forcing every extracted file onto a slide. Decide source **per image** (mixed sources are normal): style/rendering never overrides documentary identity of a named place, building, artwork, product, or person. For `script` visuals, `geo_map.py` locations must use real verified coordinates (never fabricated), while non-map procedural visuals consume verified source/research facts or explicitly declared `Data class: scenario` inputs.
 - **Native vector illustrations** — Prepare planned `svg_draft.py` fragments before authoring. Note each fragment's name, target local size, palette roles and key subassemblies in §IX `Composition` or in context. Executor can also draft on demand ([`executor-base.md`](./executor-base.md) §1.3). Keep fragments out of §VIII, `images/` and `spec_lock.md images`.
-- **Image preparation & crop policy** — Before acquisition closes, assign `no-crop` for complete visibility or `adaptive`, then `none`, `native` (SVG) or `prepared derivative`. Finish `ai`/`web` acquisition, slicing, registered layers and custom scripts writing to `project/images/` before authoring ([`image-base.md`](./image-base.md) §1).
+- **Image preparation & crop policy** — Before acquisition closes, assign `no-crop` for complete visibility or `adaptive`, then `none`, `native` (SVG) or `prepared derivative`. In Guided Mode, finish planned upfront `ai`/`web` acquisition, slicing, registered layers and custom scripts writing to `project/images/` before authoring ([`image-base.md`](./image-base.md) §1); Quick Mode prepares its core visual kit upfront and may also perform targeted single fetches during §3 ([`quick-generate.md`](../workflows/profiles/quick-generate.md) §3).
   - Local `geo_map.py` basemaps and `image_treat.py` derivatives of approved rasters may also run during authoring or post-preview polish. Both record `image_sources.json` automatically without spec/lock edits. Use a PNG parent for pixel processing. Never overwrite originals, chain derivatives or apply `--crop-aspect` to `no-crop`.
 
   | Visual need | Preparation path | Handoff |
@@ -111,7 +111,7 @@ Sources: `none` (no meaningful image job), `provided` (user/extracted authoritat
 
 ### 5.2 Chart and Table References
 
-The loaded Chart/Table vocabularies list selectable references (never ranked; custom objects and qualitative visuals stay outside). Pick at most one flexible `family/key` per page (or retain `no-template-match`) and validate before locking:
+The Chart/Table vocabularies (`chart-vocabulary.md`, `table-vocabulary.md` — loaded on demand during Guided planning when authoring `§VII` and resident before P01) list selectable references (never ranked; custom objects and qualitative visuals stay outside). Pick at most one flexible `family/key` per page (or retain `no-template-match`) and validate before locking:
 
 ```bash
 python3 "${SKILL_DIR}/scripts/visualization_recall.py" validate <family>/<key> [<family>/<key> ...]
