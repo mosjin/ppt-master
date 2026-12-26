@@ -388,6 +388,7 @@ def _json_receipt(summary: dict) -> str:
     # JSON escaping can still expand a short error to six bytes per character.
     if over_budget():
         checker.pop("carriers", None)
+        checker.pop("framing", None)
         if summary.get("error"):
             summary["error"] = _truncate_text(summary["error"], 64)
         output = encode()
@@ -416,6 +417,19 @@ def _check(project: Path, summary: dict, mode_flags: tuple[str, ...]) -> None:
         "p50_pt": typo.get("p50_pt"),
         "carriers": {name: count for name, count in totals.items() if count},
     }
+    if framing := carriers.get("framing"):
+        compact_framing: dict = {
+            "content_panels": framing.get("content_panels", 0),
+            "stroked_panels": framing.get("stroked_panels", 0),
+            "stroked_per_slide": framing.get("stroked_per_slide", 0.0),
+            "enclosed_text_pct": framing.get("enclosed_text_pct", 0.0),
+            "shared_rules": framing.get("shared_rules", 0),
+            "edge_bleed_photos": framing.get("edge_bleed_photos", 0),
+        }
+        repeated = framing.get("repeated_panel_pages") or []
+        if repeated:
+            compact_framing["repeated_panel_pages"] = _take(list(repeated), 6, summary)
+        checker_summary["framing"] = compact_framing
     compact_typo = _compact_typography(report, summary)
     if compact_typo:
         checker_summary["typography"] = compact_typo

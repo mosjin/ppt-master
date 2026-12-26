@@ -1013,6 +1013,45 @@ class QuickVerifyTests(unittest.TestCase):
         self.assertTrue(summary.get("truncated"))
         self.assertTrue(summary["checker"]["warning_summary"][0]["sample"].endswith("…"))
 
+    def test_check_surfaces_compact_framing_telemetry_when_present(self) -> None:
+        from project_management.quick_verify import _check
+
+        (self.project / "validation").mkdir(exist_ok=True)
+        report = {
+            "summary": {
+                "passed": 12, "total": 12, "errors": 0, "warnings": 0,
+                "file_errors": 0, "file_warnings": 0, "project_warnings": 0,
+            },
+            "carrier_receipt": {
+                "totals": {"text_elements": 120},
+                "framing": {
+                    "pages": 12,
+                    "content_panels": 41,
+                    "content_per_slide": 3.42,
+                    "stroked_panels": 41,
+                    "stroked_per_slide": 3.42,
+                    "repeated_panel_pages": ["05_canon.svg", "08_turning.svg"],
+                    "enclosed_text_pct": 42.1,
+                    "shared_rules": 6,
+                    "edge_bleed_photos": 0,
+                },
+            },
+            "typography": {"p50_pt": 13.5},
+            "diagnostics": [],
+        }
+        (self.project / "validation/svg_quality_report.json").write_text(json.dumps(report), encoding="utf-8")
+        receipt = {"status": "passed", "warning_summary": []}
+        summary: dict = {}
+        with patch("project_management.quick_verify._run", return_value=receipt):
+            _check(self.project, summary, ())
+        framing = summary["checker"]["framing"]
+        self.assertEqual(framing["stroked_panels"], 41)
+        self.assertEqual(framing["stroked_per_slide"], 3.42)
+        self.assertEqual(framing["enclosed_text_pct"], 42.1)
+        self.assertEqual(framing["repeated_panel_pages"], ["05_canon.svg", "08_turning.svg"])
+        self.assertEqual(framing["shared_rules"], 6)
+        self.assertEqual(framing["edge_bleed_photos"], 0)
+
     def test_delivery_error_surfaces_pdf_missing_text_tokens(self) -> None:
         from project_management.quick_verify import _delivery
 

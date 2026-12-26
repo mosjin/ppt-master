@@ -73,6 +73,7 @@ from typography_summary import format_typography, summarize_svg_typography
 
 from . import (
     diagnostics,
+    frame_density,
     image_occlusion,
     image_references,
     line_geometry,
@@ -3980,11 +3981,18 @@ class SVGQualityChecker:
                     marker_counts[position] += 1
 
         image_receipt = self._carrier_image_receipt(root)
+        viewbox = _parse_viewbox_values(root.get('viewBox', ''))
+        framing_canvas = (
+            (viewbox[0], viewbox[1], viewbox[2], viewbox[3])
+            if viewbox and viewbox[2] > 0 and viewbox[3] > 0
+            else (0.0, 0.0, 1280.0, 720.0)
+        )
         result['info']['carrier_receipt'] = {
             'text_elements': text_count,
             'images': image_receipt,
             'icons': icon_count,
             'effects': self._carrier_effect_receipt(root, parent_by_id),
+            'framing': frame_density.analyze_page_framing(root, parent_by_id, framing_canvas),
             'geometry': {
                 'svg_elements': dict(geometry_counts),
                 'preset_shapes': sum(preset_names.values()),
@@ -13480,11 +13488,18 @@ class SVGQualityChecker:
             else []
         )
         relationships = self._relationship_page_counts(checked)
+        framing_entries = [
+            (str(result.get('file') or ''), result['info']['carrier_receipt']['framing'])
+            for result in checked
+            if result['info']['carrier_receipt'].get('framing')
+        ]
+        framing_summary = frame_density.summarize_deck_framing(framing_entries)
         return {
             'scope': 'informational-not-a-quota',
             'pages': len(checked),
             'totals': dict(totals),
             'pages_with': dict(pages_with),
+            'framing': framing_summary,
             'relationship_pages': relationships['named'] if relationships is not None else None,
             'relationship_none_pages': relationships['none'] if relationships is not None else None,
             'relationship_unparsed_pages': relationships['unparsed'] if relationships is not None else None,
@@ -13557,6 +13572,18 @@ class SVGQualityChecker:
             f"page-frame elements {totals['page_frame_elements']} | "
             f"marker uses {totals['marker_uses']}"
         )
+        framing = receipt.get('framing')
+        if framing:
+            rep = len(framing.get('repeated_panel_pages') or [])
+            print(
+                f"  Framing: content panels {framing['content_panels']} "
+                f"({framing['content_per_slide']}/slide) | "
+                f"stroked {framing['stroked_panels']} ({framing['stroked_per_slide']}/slide) | "
+                f"enclosed text {framing['enclosed_text_pct']}% | "
+                f"repeated-panel pages {rep} | "
+                f"shared rules {framing['shared_rules']} | "
+                f"edge-bleed photos {framing['edge_bleed_photos']}"
+            )
         pages_with = receipt['pages_with']
         if totals['image_placements']:
             fits = receipt['image_fit_modes']

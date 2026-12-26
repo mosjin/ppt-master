@@ -2629,3 +2629,58 @@ class AggregatedProjectErrorSummaryTests(unittest.TestCase):
                     checker = SVGQualityChecker(quick_generate=True)
                     checker.check_directory(str(project / 'svg_output'))
                     self.assertEqual(checker._pptx_structure_issues, [])
+
+    def test_carrier_receipt_framing_distinguishes_open_rules_from_repeated_boxes_without_warnings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            svg_dir = Path(tmp) / 'svg_output'
+            svg_dir.mkdir()
+            # Slide 1: open frameless 3-column layout with shared hairlines and an edge-bleed image
+            (svg_dir / '01_open.svg').write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="zh-CN" '
+                'data-pptx-page-role="content" font-family="Arial, Microsoft YaHei">'
+                '<rect width="1280" height="720" fill="#FAF6EE"/>'
+                '<g id="hero" data-pptx-bounds="840 0 440 720">'
+                '<image href="hero.jpg" x="840" y="0" width="440" height="720" preserveAspectRatio="xMidYMid slice"/></g>'
+                '<g id="cols" data-pptx-bounds="72 160 720 420">'
+                '<line x1="312" y1="160" x2="312" y2="520" stroke="#D5CEC1" stroke-width="1"/>'
+                '<line x1="552" y1="160" x2="552" y2="520" stroke="#D5CEC1" stroke-width="1"/>'
+                '<text x="72" y="210" font-size="20" fill="#1E1C1A">第一栏正文</text>'
+                '<text x="336" y="210" font-size="20" fill="#1E1C1A">第二栏正文</text>'
+                '<text x="576" y="210" font-size="20" fill="#1E1C1A">第三栏正文</text></g></svg>',
+                encoding='utf-8',
+            )
+            # Slide 2: 3 identical stroked content cards + 1 native chart fallback + 1 linked functional box
+            (svg_dir / '02_boxed.svg').write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="zh-CN" '
+                'data-pptx-page-role="content" font-family="Arial, Microsoft YaHei">'
+                '<rect width="1280" height="720" fill="#FAF6EE"/>'
+                '<g id="cards" data-pptx-bounds="72 140 1136 220">'
+                '<rect x="72" y="140" width="360" height="200" fill="#FFFFFF" stroke="#C8C0B4" stroke-width="1.2"/>'
+                '<text x="96" y="200" font-size="20" fill="#1E1C1A">卡片一正文</text>'
+                '<rect x="460" y="140" width="360" height="200" fill="#FFFFFF" stroke="#C8C0B4" stroke-width="1.2"/>'
+                '<text x="484" y="200" font-size="20" fill="#1E1C1A">卡片二正文</text>'
+                '<rect x="848" y="140" width="360" height="200" fill="#FFFFFF" stroke="#C8C0B4" stroke-width="1.2"/>'
+                '<text x="872" y="200" font-size="20" fill="#1E1C1A">卡片三正文</text></g>'
+                '<g id="chart-box" data-pptx-replace-with="chart" data-pptx-bounds="72 400 500 240">'
+                '<rect x="72" y="400" width="500" height="240" fill="#FFFFFF" stroke="#CCCCCC"/>'
+                '<text x="90" y="440" font-size="18" fill="#1E1C1A">图表占位</text></g>'
+                '<a href="#slide-1"><g id="nav-btn" data-pptx-bounds="900 420 260 120">'
+                '<rect x="900" y="420" width="260" height="120" fill="#FFFFFF" stroke="#A63429"/>'
+                '<text x="920" y="480" font-size="18" fill="#1E1C1A">返回首页</text></g></a></svg>',
+                encoding='utf-8',
+            )
+            checker = SVGQualityChecker(quick_generate=True)
+            checker.check_directory(str(svg_dir))
+            receipt = checker._carrier_receipt_summary()
+            framing = receipt['framing']
+            # Informational only: framing telemetry never emits errors or warnings.
+            self.assertEqual(checker._visual_craft_issues, [])
+            self.assertEqual(framing['pages'], 2)
+            self.assertEqual(framing['content_panels'], 3)
+            self.assertEqual(framing['stroked_panels'], 3)
+            self.assertEqual(framing['functional_frames'], 1)
+            self.assertEqual(framing['repeated_panel_pages'], ['02_boxed.svg'])
+            self.assertEqual(framing['shared_rules'], 2)
+            self.assertEqual(framing['edge_bleed_photos'], 1)
+            self.assertGreater(framing['enclosed_text_pct'], 40.0)
+            self.assertLess(framing['enclosed_text_pct'], 60.0)
