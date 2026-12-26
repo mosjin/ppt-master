@@ -28,7 +28,7 @@ Built-in and optional local studies load automatically.
 `s.study` ([`image-layout-patterns.md`](./image-layout-patterns.md) §7.1). Choose picture effects from
 `picture_treatments`.
 
-**Visual hierarchy** — Check first fixation and reading order with `design_test`. Compare contrast, repetition, negative space and depth. Give equal peers equal weight. For live talks, let the visual carry the claim. Move spoken context to notes, retaining essential caveats. Recompute rates from counts using the specified denominator.
+**Visual hierarchy** — Check first fixation and reading order with `design_test`. Compare contrast, repetition, negative space and depth. Ask which relationships genuinely need a visible container and which read more clearly through alignment, proximity, shared rules, or placement directly on the subject. Give equal peers equal weight. For live talks, let the visual carry the claim. Move spoken context to notes, retaining essential caveats. Recompute rates from counts using the specified denominator.
 
 Keep effects that clarify subject, grouping, order or mood at projection size. Check fades against actual lettering and subjects. Use studies as references only. Never activate templates, read private decks or reuse source content through recall.
 

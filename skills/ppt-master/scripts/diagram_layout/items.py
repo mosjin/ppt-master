@@ -119,7 +119,8 @@ def _surface(group, placed, ident, spec):
         if style != "minimal-line":
             rect.set("rx", fmt(shape.h / 2 if style == "pill" else item.metrics.corner_radius))
         return
-    ET.SubElement(group, "rect", _rect_attrs(box), fill=node.fill)
+    if (node.fill or "").strip().lower() not in ("", "none", "transparent"):
+        ET.SubElement(group, "rect", _rect_attrs(box), fill=node.fill)
     thickness = max(1, round(theme.body_size * 0.22))
     stripe = box._replace(h=thickness) if style == "top-rule" else box._replace(w=thickness)
     ET.SubElement(group, "rect", _rect_attrs(stripe), fill=node.accent)

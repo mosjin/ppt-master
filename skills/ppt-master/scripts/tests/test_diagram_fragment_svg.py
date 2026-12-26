@@ -2801,3 +2801,20 @@ class DiagramFragmentTests(unittest.TestCase):
                 spec = _spec(variant=variant, item_style="indexed-card", nodes=[dict(id=k, title=k) for k in "ABC"])
                 root, _ = self._render(spec)
                 self.assertCountEqual([t.text for t in root.iter("text")], ["01", "02", "03", "A", "B", "C"])
+
+    def test_top_rule_and_left_accent_support_open_none_fill_without_backplate_rects(self) -> None:
+        for style in ("top-rule", "left-accent"):
+            with self.subTest(style=style):
+                spec = _spec(
+                    item_style=style,
+                    frame=[0, 0, 900, 180],
+                    nodes=[dict(id=k, title=f"Step {k}", body="Open prose", fill="none") for k in "ABC"],
+                )
+                root, _ = self._render(spec)
+                rects = root.findall(".//rect")
+                # Exactly one accent stripe per node — zero background box rects
+                self.assertEqual(len(rects), 3)
+                for rect in rects:
+                    self.assertNotEqual(rect.get("fill"), "none")
+                    w, h = float(rect.get("width")), float(rect.get("height"))
+                    self.assertLessEqual(min(w, h), 8.0)

@@ -270,7 +270,12 @@ def _node(raw, index, spec, default_style):
     values = {"item_style": style, "accent": theme.primary(index), **raw}
     for name in ("accent", "fill", "text_color"):
         if name in raw:
-            values[name] = _color(raw[name], path + "." + name)
+            if name == "fill" and style in ("top-rule", "left-accent", "minimal-line") and (
+                isinstance(raw[name], str) and raw[name].strip().lower() == "none"
+            ):
+                values[name] = "none"
+            else:
+                values[name] = _color(raw[name], path + "." + name)
     accent = values["accent"]
     fill = theme.surface
     structural = ((spec.kind == "sequence" and spec.variant not in ("standard", "waterfall"))

@@ -96,8 +96,8 @@ Every `tabler-outline` placeholder carries an explicit `stroke-width` on its `<u
 | Style | Geometry |
 |---|---|
 | `card` | Bordered, lightly rounded rectangle |
-| `top-rule` | Borderless surface with a top stripe |
-| `left-accent` | Borderless surface with a left stripe |
+| `top-rule` | Borderless surface with a top stripe (pass node `"fill": "none"` for an open stripe over the slide canvas) |
+| `left-accent` | Borderless surface with a left stripe (pass node `"fill": "none"` for an open stripe over the slide canvas) |
 | `pill` | Capsule with centered text and room for the caps |
 | `chevron` | Native Office chevron with inset text |
 | `homePlate` | Native Office pentagon with a flat back and pointed front |
