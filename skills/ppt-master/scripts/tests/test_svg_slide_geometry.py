@@ -26,7 +26,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from svg_quality.checker import SVGQualityChecker  # noqa: E402
-from svg_slide import Rect, Slide  # noqa: E402
+from svg_slide import Grid, Rect, Slide  # noqa: E402
 from svg_to_pptx.drawingml.connectors import _endpoint  # noqa: E402
 from svg_to_pptx.drawingml.converter import convert_svg_to_slide_shapes  # noqa: E402
 
@@ -249,3 +249,76 @@ class GeometryTests(unittest.TestCase):
         for adjust in ({"bad": 1}, ["adj=20%", "adj=25%"], ["adj"], [False]):
             with self.subTest(adjust=adjust), self.assertRaises(ValueError):
                 s.preset_layout("chevron", 10, 10, 30, 30, adjust=adjust)
+
+    def test_open_layout_bleed_dividers_and_text_stack_emit_zero_cards(self) -> None:
+        grid = Grid(1280, 720, margin_x=72, margin_y=56, cols=12, gutter=20)
+        self.assertEqual(grid.page, Rect(0, 0, 1280, 720))
+        right_panel = grid.col(8, 5, top=96, bottom=640)
+        bled = right_panel.bleed(grid, ("top", "right", "bottom"))
+        self.assertEqual(bled, Rect(right_panel.x, 0, 1280 - right_panel.x, 720))
+        self.assertEqual(right_panel.bleed((0, 0, 1280, 720), "all"), Rect(0, 0, 1280, 720))
+        self.assertEqual(right_panel.bleed(grid.page, "left, bottom"), Rect(0, 96, right_panel.right, 720 - 96))
+
+        s = Slide(1280, 720, lang="zh-CN")
+        self.assertEqual(s.canvas, Rect(0, 0, 1280, 720))
+        cols = Rect(72, 160, 1136, 420).split_h(3, gap=32)
+        with s.group("open-cols") as g:
+            results = []
+            for idx, col in enumerate(cols, 1):
+                res = g.text_stack(
+                    col,
+                    [
+                        (f"0{idx}", {"size": 36, "weight": "bold", "color": "#A63429"}),
+                        ("开放栏标题", {"size": 24, "weight": "bold", "color": "#1E1C1A"}),
+                        {"text": "使用共享分隔线与测量文字流排版，无需为每个段落绘制描边方框。", "size": 20, "color": "#333333"},
+                    ],
+                    gaps=[8, 12],
+                    container=True,
+                )
+                results.append(res)
+                self.assertEqual(len(res.tops), 3)
+                self.assertEqual(len(res.bottoms), 3)
+                self.assertAlmostEqual(res.bottom, res.bottoms[-1])
+                self.assertAlmostEqual(res.bounds.x, col.x)
+                self.assertAlmostEqual(res.bounds.w, col.w)
+            max_bottom = max(r.bottom for r in results)
+            self.assertIs(g.dividers(cols, stroke="#C9C6C0", width=0.8, bottom=max_bottom, inset=4), g)
+
+        # Horizontal row dividers on Slide directly + centered/bottom text_stack alignment
+        rows = Rect(72, 520, 1136, 130).split_v(2, gap=16)
+        s.dividers(rows, axis="horizontal", stroke="#C9C6C0", width=0.8, inset=12)
+        with s.group("row-copy") as g2:
+            mid = g2.text_stack(rows[0], [("居中汇总条目", {"size": 20, "color": "#1E1C1A"})], align="center", valign="middle")
+            bot = g2.text_stack(rows[1], [[("尾注 ", {"size": 18, "color": "#555555"}), ("对齐校验", {"size": 18, "weight": "bold", "color": "#1E1C1A"})]], valign="bottom")
+            self.assertGreater(mid.tops[0], rows[0].y)
+            self.assertAlmostEqual(bot.bottom, rows[1].bottom, places=4)
+
+        svg, xml = self._export(s)
+        # Only the slide background rect exists — zero card/box rects emitted
+        rects = [el for el in svg.iter() if el.tag.endswith("}rect")]
+        self.assertEqual(len(rects), 1)
+        lines = [el for el in svg.iter() if el.tag.endswith("}line")]
+        # 2 vertical column dividers + 1 horizontal row divider
+        self.assertEqual(len(lines), 3)
+        self.assertAlmostEqual(float(lines[0].get("x1")), (cols[0].right + cols[1].x) / 2, places=3)
+        self.assertAlmostEqual(float(lines[0].get("y1")), 164.0, places=3)
+        self.assertAlmostEqual(float(lines[0].get("y2")), max_bottom - 4.0, places=3)
+        self.assertAlmostEqual(float(lines[2].get("y1")), (rows[0].bottom + rows[1].y) / 2, places=3)
+        self.assertGreaterEqual(len(xml.findall(".//{*}sp")), 10)
+
+    def test_open_layout_validation_errors(self) -> None:
+        r = Rect(72, 100, 300, 200)
+        with self.assertRaisesRegex(ValueError, "edge"):
+            r.bleed((0, 0, 1280, 720), "diagonal")
+        with self.assertRaisesRegex(ValueError, "at least one"):
+            r.bleed((0, 0, 1280, 720), [])
+        s = Slide()
+        with self.assertRaisesRegex(ValueError, "at least two"):
+            s.dividers([r])
+        with self.assertRaisesRegex(ValueError, "axis"):
+            s.dividers([r, Rect(400, 100, 300, 200)], axis="z")
+        g = s.group("bad-stack")
+        with self.assertRaisesRegex(ValueError, "at least one"):
+            g.text_stack(r, [])
+        with self.assertRaisesRegex(ValueError, "Expected 1 gaps"):
+            g.text_stack(r, ["a", "b"], gaps=[4, 8])
