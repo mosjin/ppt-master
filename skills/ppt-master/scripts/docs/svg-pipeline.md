@@ -147,7 +147,7 @@ for its API and keep any page-specific scripts in `<project>/scripts/`.
 - `s.measure_text` and `g.text` measure each span with its own `font` or `font-family`, support signed scalar `dx`, independent span `stroke`/`stroke_width`/`stroke_opacity`/`fill_opacity`, and accept slide gradients or `s.picture_fill(...)` references on `fill` (inline formulas require a visible solid color). Gradient/pattern paint tuples `(url_ref, alpha)` set independent channel opacity.
 - `line` and `rule` accept `cap` and `stroke_opacity` on slides and groups. Stroke opacity multiplies the paint alpha and shared `opacity`. `rect`, `circle`, `ellipse` and `polygon` accept `cap` for dashed borders. `g.polygon` also accepts `join`/`miterlimit`, and `g.path` accepts `cap`/`join`/`miterlimit`/`rotate`. Supply `stroke_width` or `width` to `line`, and `width` to `rule`. For `rect`, `ellipse`, `circle`, `polygon` and `path`, optional `fill_opacity` and `stroke_opacity` multiply their paint alpha and shared `opacity`.
 - Use `g.dividers(regions, axis="auto", stroke=..., width=..., inset=..., bottom=...)` (or `s.dividers(...)`) to draw `N - 1` shared hairline rules between adjacent `Rect` columns or rows without painting outer boxes.
-- Use `g.text_stack(region, items, gap=10, gaps=None, align="left", valign="top", container=False)` to stack measured headings and paragraphs inside an invisible `Rect` and return `TextStackResult(bottom, bounds, tops, bottoms)` — keeping exact height/baseline alignment without drawing card containers.
+- Use `g.text_stack(region, items, gap=10, gaps=None, align="left", valign="top", container=False)` to stack measured headings and paragraphs inside an invisible `Rect` and return `TextStackResult(bottom, bounds, tops, bottoms)`. With `container=True`, the region bounds every item. Omit item-level `container` overrides.
 - Use `g.text_box((x, y, w, h), content, size=...)` for a label inside a rectangle. It centers both axes by default, supports `align` and `valign`, and checks the measured text against the box. With `g.text`, x is the anchor (left, center or right) and y is the top.
 - Size a backplate with `s.measure_text(...)`, or pass `container=Rect(x, y, w, h)` to `g.text(...)` to enforce all four edges before drawing. Both calls reject unbreakable tokens whose unpadded width exceeds the line by more than `max(1px, 5% of width)`.
 - `g.text` defaults to `valign="top"` at `y`. Use `valign="middle"` (alias `"center"`) to center visible ink or `"bottom"` to align the full frame. Both use `box_h` starting at `y`, falling back to the container's vertical span. The returned bottom includes descent.
@@ -1736,7 +1736,7 @@ existing fixed advances for monospaced faces.
 - `measure` prints one `width<TAB>text` line per input, or a JSON array with
   `--json`.
 - `wrap` prints greedy word- or CJK-cluster-wrapped SVG text content; a CJK
-  line breaks after clause punctuation (`，。；：`) when that keeps at least
+  line breaks after clause punctuation (U+FF0C, U+3002, U+FF1B, U+FF1A) when that keeps at least
   three quarters of the greedy line, otherwise at the greedy limit. `--y`
   includes the outer `<text>` element, and `--json` prints line metrics.
 - `box` prints a `data-pptx-bounds` attribute plus numeric `top` and `bottom`, or
@@ -1967,7 +1967,9 @@ standards rather than this pipeline overview.
 [`frame_density.py`](../svg_quality/frame_density.py) reports observations only.
 The counts never create warnings, errors, quotas or scores and have no effect on
 exit status. Each page's `files[].info.carrier_receipt.framing` records the
-following measurements in slide coordinates.
+following measurements in slide coordinates. Static `<use>` instances count at
+their expanded positions. Text needs at least one painted run. Fully off-canvas
+Morph staging groups are excluded.
 
 - `page_role` reads root `data-pptx-page-role` and defaults to the empty string.
 - `top_header_y` is the transformed baseline of a visible, nonempty `<text>`
@@ -1998,8 +2000,9 @@ exclude full-canvas backgrounds and count connector targets, linked panels and
 explicitly supplied trigger groups separately as `functional_frames`.
 `repeated_panel_groups` uses connected components of similarly sized panels,
 and `repeated_panel_pages` lists the affected pages. `shared_rules` requires
-visible strokes. `edge_bleed_photos` intersects picture and clip bounds and
-counts photos reaching within 2 px of a canvas edge.
+visible strokes. `edge_bleed_photos` projects nested image crops into their outer
+viewports, intersects clip bounds and counts photos reaching within 2 px of
+a canvas edge.
 
 `quick-verify --json` includes the three page counts in `checker.framing`
 when space permits. To stay below 2,400 UTF-8 bytes including the newline,

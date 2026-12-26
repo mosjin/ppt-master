@@ -28,15 +28,15 @@ Resolve six open-prose answers directly in Quick Mode or as editable, clearable 
 
 ## 2. Reading Mode
 
-`text` / `balanced` (default) / `presentation` (compatibility key `delivery_purpose`; lock key `consumption_mode`). Reading mode governs **information carriage**, not intent; body font size follows from it:
+`text` / `balanced` (default) / `presentation` (compatibility key `delivery_purpose`, lock key `consumption_mode`). Choose how the page and speaker share the argument.
 
-| Reading mode | Primary carrier | Page grammar & copy budget (with notes ON) | Granularity / rhythm | Speaker notes |
+| Reading mode | Primary carrier | Page content (with notes ON) | Granularity / rhythm | Speaker notes |
 |---|---|---|---|---|
 | `text` (read-close) | Page / document | Complete assertions, concise prose paragraphs, captions, tables, needed detail; bullets only for parallel/ordered lists | Fewer, fuller pages; leans `dense` | Supplemental context, not missing logic |
-| `balanced` (default) | Page + presenter | One primary claim + concise explanation (~80–150 CJK chars / ~60–110 English words per content slide), structured evidence, or needed list | Moderate granularity; mixed rhythm | Interpretation, depth, and transitions |
-| `presentation` | Presenter + visuals | One claim per page + short phrases/keywords (~30–80 CJK chars / ~25–60 English words), large visual or hero numeral; move long explanations into notes — never cram paragraph dumps at large body size | More, sparser pages; leans `anchor` / `breathing` | Carries explanation, story, transitions, and detail |
+| `balanced` (default) | Page + presenter | One primary claim with concise explanation, structured evidence or a list | Moderate granularity, mixed rhythm | Interpretation, depth and transitions |
+| `presentation` | Presenter + visuals | One claim with short phrases, a leading visual or a hero numeral | More, sparser pages, often `anchor` / `breathing` | Explanation, story, transitions and detail |
 
-With notes disabled, all required meaning stays on the slide or confirmed presenter channel. Derive initial mode from `audience`, `delivery_context`, and `artifact_afterlife` (async review/approval/handout → `text`; thematic talks, design/architecture shares, multi-case briefings, and dual live + leave-behind decks → **`balanced`**; ultra-sparse stage keynotes or explicit minimal-text requests → `presentation`). Start body sizes from [`canvas-formats.md`](./canvas-formats.md) § Typography Scale Start. A `presentation` deck and a `text` deck from the same source must differ in page grammar, count, text density, visual load, rhythm, and notes — not only font size. `page_rhythm` leans are a bias, not a quota.
+With notes disabled, keep all required meaning on the slide or confirmed presenter channel. Infer the mode from audience, delivery and later use. A handout should stand alone, a briefing should pair claims with evidence, and a stage talk can unfold through visual beats. Let that choice shape page breaks, density and notes.
 
 ## 3. Content
 
@@ -47,13 +47,13 @@ With notes disabled, all required meaning stays on the slide or confirmed presen
 - **Information model, not source object type**:
   - Qualitative `order` / `link` / `parent` / `membership` / `contrast` / `overlap` → record units and source-stated relationship (or `none`) on the page's `Relationships` line; no shapes, coordinates, or named models (Executor decides topology at runtime).
   - Values/dates/durations determining mark geometry → **Chart** (prefer native Excel). Row × column header matrix → **Table** (prefer native).
-  - Use structured infographics whenever a slide's core meaning is a multi-unit relationship readers should trace visually (processes, funnels, architectures, hierarchies, mindmaps, comparisons, quadrants, cycles, roadmaps, networks, word clouds). Favor bespoke editorial SVG for covers, thesis arguments, and closings, and photography for visible subjects. Vary diagram structures across slides so adjacent pages never repeat the same shape pattern.
+  - Use structured infographics whenever a slide's core meaning is a multi-unit relationship readers should trace visually (processes, funnels, architectures, hierarchies, mindmaps, comparisons, quadrants, cycles, roadmaps, networks, word clouds). Favor bespoke editorial SVG for covers, thesis arguments, and closings, and photography for visible subjects. Reuse a structure for direct comparison and vary it when the relationship changes.
 - **Math & Hyperlinks**: record exact source equations on `Mathematical content` as delimiter-free LaTeX (no `$`, `$$`, `\(`, `\[`; never in §VIII or lock — Executor picks text vs native marker). Record explicit/source links on `Hyperlinks` as linked text/object + exact absolute URI or `#slide-N` (never guessed; authored under [`native-hyperlinks.md`](./native-hyperlinks.md)).
 
 ## 4. Roster and Rhythm
 
 - **Page rhythm** (`page_rhythm`): tag each page `anchor` (cover, section, TOC, ending), `dense` (multi-part synthesis, data, reference), or `breathing` (lighter single-focus pause). `page_rhythm` leans are a bias, not a quota; add no empty filler to manufacture pauses.
-- **Mandatory — whole-roster rhythm check**: while finalizing the roster, verify chapter entries visibly reset, consecutive same-density/same-resource runs serve an intentional sub-arc (and do not merely flip left/right while repeating the same visual evidence job; break long serial case runs with a comparison or synthesis spread where helpful), every `breathing` page genuinely carries low cognitive load rather than a packed multi-part brief (retag `dense` or split), repeated motifs carry a continuity job, visible-state Morph sequences keep recognizable anchors with clear deltas, and the final arc resolves the objective before lowering load. Repair in place (preserve 1:1 Beautify order and legitimately dense material); no extra pass or artifact.
+- **Mandatory — whole-roster rhythm check**: reset the scene at chapter entries. Give runs of similar density or imagery a purpose, such as comparison across cases. Use synthesis to connect long runs. Keep `breathing` pages low in cognitive load, retagging or splitting dense material as needed. Check motif continuity, recognizable Morph anchors and visible changes. Resolve the objective before easing the pace. Adjust in place, preserving 1:1 Beautify order and necessary detail.
 - **Cover impact (`P01`, mandatory outside Beautify)**: concrete binding hook from the source's strongest claim, number, conflict, or visual moment.
 - **Closing impact (only when the deck genuinely closes; Beautify exempt)**: binding final takeaway/CTA — never a content-free "Thank you" or cover reprise, and never invent a closing slide. Social carousels give every card its own title/source and treat slide number as sequence.
 - **Cross-slide visual continuity (roster-time capability)**: when adjacent beats share one scene, subject, or progression, plan consecutive states explicitly while setting the roster so Morph or visual continuity can carry the transition — common moves (illustrative, not a quota) include a persistent image with advancing overlays, overview → detail push-in/pull-out or wide-image pan, or a recurring stage axis with a changing focal point. Record the previous-page partner in §IX `Motion suggestion` when planned, otherwise in context; Executor still authors both endpoints natively.
@@ -72,11 +72,11 @@ With notes disabled, all required meaning stays on the slide or confirmed presen
 | Sculptural aperture | Reveal a detail through a circle, arch, diagonal or custom image `<clipPath>`, Boolean cutout or subtracted lettering. |
 | Center stage | Place a hero, cutaway or diagram at the center. Send leaders radially or to both flanks. |
 | Subject as geometry | Follow an arch or sweeping arc, concentric rings, stepped timeline, strata cross-section or map as canvas. |
-| Monumental or poetic `breathing` spread | Reserve at least 45–50% quiet space for one oversized numeral, quotation or claim. Move introductions and multi-item breakdowns elsewhere. |
+| Monumental or poetic `breathing` spread | Give a single numeral, quotation or claim enough quiet space to hold attention. Move multi-item breakdowns elsewhere. |
 | Dramatic pivot | Change tone at a reversal or reveal. Use a dark ground or full-bleed atmospheric photograph with a restrained local native overlay. |
-| Dense synthesis | Alternate these spreads with a high-density native chart, borderless editorial table or annotated map. |
+| Dense synthesis | Bring evidence together in a high-density native chart, borderless editorial table or annotated map. |
 
-**Roster check** — In open layouts never repeat the same spatial skeleton on adjacent pages, including a uniform header over a binary split with the sides swapped. For decks of eight slides or more, plan multiple headerless and non-rectangular compositions. Preserve explicit template geometry, reconstruction fidelity and necessary Morph anchors. Judge this sequence by eye, without scoring the telemetry.
+**Roster check** — Compare adjacent compositions. Keep a shared axis for comparison, continuity or Morph. Where repetition obscures a new idea, change the focal point or reading path. Preserve template geometry and reconstruction fidelity.
 
 ## 5. Resources
 
@@ -144,24 +144,13 @@ One communication `mode` ([`modes/_index.md`](./modes/_index.md)) and one `visua
 
 ### 6.1 Color
 
-Precedence: user/brand → active template → project-specific proposal (60-30-10 starting balance, ≥4.5:1 WCAG AA body contrast). Industry anchors (`scripts/config.py`) and polarity ramps are recall aids only; brand identities come from a Brand/Deck workspace. Anchor core semantic roles and the reusable status and neutral tiers the style needs, pairing body, secondary, and emphasis colors with each recurring light or dark background so hierarchy and contrast survive polarity shifts. Leave local paint choices to Executor.
+Precedence: user/brand → active template → project-specific proposal ([`shared-standards-core.md`](./shared-standards-core.md) §6 for contrast). Industry anchors (`scripts/config.py`) and polarity ramps are recall aids only; brand identities come from a Brand/Deck workspace. Anchor core semantic roles and the reusable status and neutral tiers the style needs, pairing body, secondary, and emphasis colors with each recurring light or dark background so hierarchy and contrast survive polarity shifts. Leave local paint choices to Executor.
 
 ### 6.2 Typography
 
 - **Font selection** — Apply [`shared-standards-core.md`](./shared-standards-core.md) §4.1. Lock only requested or confirmed families. Leave open roles to the Executor. For script and tone pairings, use [`executor-base.md`](./executor-base.md) §2. Avoid near-equivalent splits across roles. Keep nonstandard or brand faces as upgrade references until the user confirms installation on the delivery target.
-- **Role extensions & size anchors (px only)**: add recurring snake_case family roles (`display`, `annotation`, `data`, `quote`, `code`, `footer`, `footnote`, `emphasis`) only when justified (`display` falls back to `body_family` unless `display_family` is declared). Start body size from [`canvas-formats.md`](canvas-formats.md) § Typography Scale Start, then snap recurring roles to clean even px (Executor's ±2 px band and display freedom: [`executor-base.md`](./executor-base.md) §2, Typography & colors):
-
-| Recurring role | Ratio to body |
-|---|---:|
-| Cover title / single-focus hero | 2.5–5× |
-| Chapter title | 2–2.5× |
-| Page title / KPI hero | 1.5–2× |
-| Subtitle | 1.2–1.5× |
-| Lead / subheading | 1.1–1.4× |
-| Body | 1× |
-| Second-language line (bilingual) | 0.75–0.9× |
-| Annotation | 0.7–0.85× |
-| Footnote / page number | 0.5–0.65× |
+- **Role extensions & size anchors (px only)** — Add recurring snake_case roles as needed (`display`, `annotation`, `data`, `quote`, `code`, `footer`, `footnote`, `emphasis`). `display` falls back to `body_family` unless `display_family` is declared.
+- **Scale** — Start from [`canvas-formats.md`](./canvas-formats.md) § Typography Scale Start. Build the hierarchy around body copy, distinguishing lead, subtitle, page and chapter titles through weight and scale. Give hero type room to dominate. Keep translations, annotations and sources legible at the intended distance. For locked anchors and display sizes see [`executor-base.md`](./executor-base.md) §2.
 
 ### 6.3 Icons
 

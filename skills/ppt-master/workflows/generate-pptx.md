@@ -105,12 +105,12 @@ Read ${SKILL_DIR}/references/image-renderings/_index.md
 
 Apply [`plan-core.md`](../references/plan-core.md) (full 10-dimension thinking with mutable `(Reference)` semantics) and [`visual-intent.md`](../references/visual-intent.md) §§1–2 to retained Stage 1–2 decisions, letting key scenes drive Step 5 even with no source images. Favor supplied or verified web photos for named subjects when image sources are unrestricted, and consider one illustration sheet for recurring figures.
 
-1. Read `${SKILL_DIR}/templates/design_spec_reference.md` (plus [`strategist-image.md`](../references/strategist-image.md) if staging explicit upfront `ai`/`web`/`slice` briefs) and write the complete 10-section `design_spec.md` once per [`strategist.md`](../references/strategist.md) §§1–2 (never reopen `result.json` and **never hand-write `spec_lock.md`**):
-   - Always write `§I Project Information` (`Outline Mode: unrestricted | planned`, `Page Count`, `Primary Language`, deliverables, explicit `Image Usage` whenever restricted, `AI Image Acquisition Path` — `none` only when `Image Usage` excludes `ai` and is not `unrestricted`, and 1–3 concise `Required Coverage` obligations), `§II Canvas Specification`, `§VIII Image Resource List` (free 5-column pool; omit when `Image Usage: none`), and `## Forbidden` (verbatim `(user)` bans).
-   - Write full `§III`–`§VII`, `§IX`, and `§X` per `strategist.md` §1c/§1e: keep explicit user, `reference_doc`, template restrictions (`restricted_fields`, `custom_requirements`), and `Outline Mode: planned` `§IX` untagged so `compile-lock` locks them; tag every AI-authored unrestricted section or subsection `(Reference)` (including `## IX. Content Outline (Reference)` under `Outline Mode: unrestricted`) so zero fake locks enter `spec_lock.md`. Record any Stage-2 selected `mode`, `visual_style`, or `image_strategy.rendering` preset ID verbatim in a non-`(Reference)` `§III` subsection (even before §VIII lists `ai` rows).
+1. Read `${SKILL_DIR}/templates/design_spec_reference.md` (plus [`strategist-image.md`](../references/strategist-image.md) for upfront `ai`/`web`/`slice`/`script` rows or custom `image_strategy` prose) and write the complete 10-section `design_spec.md` once per [`strategist.md`](../references/strategist.md) §§1–2 (never reopen `result.json` and **never hand-write `spec_lock.md`**):
+   - Always write `§I Project Information` (`Outline Mode: unrestricted | planned`, `Page Count`, `Primary Language`, deliverables, explicit `Image Usage` whenever restricted, `AI Image Acquisition Path` — `none` only when `Image Usage` excludes `ai` and is not `unrestricted`, and 1–3 concise `Required Coverage` obligations), `§II Canvas Specification`, `§VIII Image Resource List` (even when empty), and `## Forbidden` (verbatim `(user)` bans).
+   - Write §III–§VII, §IX and §X per `strategist.md` §§1c–1e. Apply [`design_spec_reference.md`](../templates/design_spec_reference.md) §3 to open `(Reference)` sections, explicit restrictions including §V `(binding)` requirements, and empty lists.
    - Include `- **Composition**:` in every §IX slide block per [`plan-core.md`](../references/plan-core.md) §4.1. Retain it as a mutable Reference in both `planned` and `unrestricted` outlines.
    - If §VI icons are restricted to a bundled library, sync the curated pool in one batch with `icon_sync.py`; if §VI is `(Reference)`, Executor may adopt or replace the suggested library and sync freely in Step 6.
-2. Audit every restricted decision in `design_spec.md` against retained confirmation (**Gate 1**).
+2. Audit every restricted decision against retained confirmation (**Gate 1**), including `Required Coverage`, acquisition path, refinement and effective notes, animation and narration settings with provenance. Resolve omissions and unintended locks before proceeding.
 3. If `refine_spec: true` (always `Outline Mode: planned`), run [`refine-spec`](stages/refine-spec.md) on `design_spec.md` and wait for explicit chat approval before compiling the lock.
 4. Compile `spec_lock.md` deterministically from `design_spec.md` (**Gate 2** — never hand-author `spec_lock.md` or read `spec_lock_reference.md`):
    ```bash
@@ -130,7 +130,7 @@ Load `${SKILL_DIR}/references/image-base.md` plus ONLY the triggered module(s):
 
 | Preparation | Reference | Command / Rule |
 |---|---|---|
-| `ai` | `image-generator.md` | Resolve rendering by reading the locked or selected `image-renderings/<id>.md` leaf(s) (§2), design a cohesive visual kit per §3 (distinct scenes unified by the shared medium/lighting prose anchor — never cross-scene `reference_image` — and/or a transparent sheet), resolve path under §7 (§I wins over `IMAGE_BACKEND`: `auto` = API first, host-native fallback), write `images/image_prompts.json`, run `image_gen.py --render-md images/image_prompts.json`, then execute (`--manifest` for Path A, host tool for Path B, stop for `manual`) |
+| `ai` | `image-generator.md` | Apply §§2–3 for all adopted rendering leaves and the cross-scene `reference_image` ban, resolve path under §7 (§I wins over `IMAGE_BACKEND`: `auto` = API first, host-native fallback), write `images/image_prompts.json`, run `image_gen.py --render-md images/image_prompts.json`, then execute (`--manifest` for Path A, host tool for Path B, stop for `manual`) |
 | `web` | `image-searcher.md` §§2, 5 | Subject-aware hybrid: `--batch images/image_queries.json` for stock/moods; bounded host search + `--from-url --batch` (with verified license/author) or `wikimedia` for exact real-world entities. With vision on `--batch`, inspect candidates via [`web-image-review`](stages/web-image-review.md) before `--promote-batch`. `slide` is optional when `Outline Mode: unrestricted` |
 | `slice` | `image-generator.md` §4.3 | After parent sheet is `Generated`: `slice_images.py <sheet>.png --grid RxC --names ... --trim --alpha --strict-alpha` (never `--trim` full-canvas registered plates §4.4) |
 | `script` / Derivative | `image-base.md` §1 | `geo_map.py`, `image_treat.py` (`no-crop` still forbids `--crop-aspect`), or `svg_draft.py` — may run here or on the fly in Step 6 |
@@ -159,15 +159,15 @@ Read ${SKILL_DIR}/templates/icons/README.md
 Read confirmed or selected modes/<id>.md and visual-styles/<id>.md
 ```
 
-- **On-demand specialist loads (read ONLY when a slide or restriction actually uses them)**:
-  - Explicit catalog ID locked in `spec_lock.md` → read only that exact `modes/<id>.md`, `visual-styles/<id>.md`, or `image-renderings/<id>.md` leaf directly (never reopen `_index.md` or siblings).
+- **Style exploration and on-demand specialists**:
+  - For locked presets or custom catalog references, read each named leaf directly. Reuse rendering leaves from Step 5.
   - Free design before P01 → apply [`visual-styles/_index.md`](../references/visual-styles/_index.md) §§2–3 (≥3 relevant leaves, no fixed upper cap). Start from the `(Reference)` sections. Retain every adopted leaf and refine open choices without adding locks.
   - Custom native data objects / chart-table validation → [`native-data-interface.md`](../references/native-data-interface.md) §2.
   - Advanced shape adjustments / custom preset raw-SVG authoring → [`native-shape-authoring.md`](../references/native-shape-authoring.md).
   - Spatial topology → [`executor-structure.md`](../references/executor-structure.md) + [`topology-assembly.md`](../references/topology-assembly.md).
   - Complex image arrays → [`executor-image.md`](../references/executor-image.md) §1 and [`image-layout-spec.md`](../references/image-layout-spec.md) §4.
   - Structured templates → [`executor-structured.md`](../references/executor-structured.md) and [`pptx-structure-interface.md`](../references/pptx-structure-interface.md).
-- **Context & lock discipline**: honor every restricted item in retained `design_spec.md` and `spec_lock.md`; on fresh or compacted context reload both once (`failure-recovery.md`). Re-read `spec_lock.md` once silently after P05, P10, P15, … when more pages follow.
+- **Context & lock discipline**: honor both `design_spec.md` and `spec_lock.md` per [`executor-base.md`](../references/executor-base.md) §2, including §V in either outline mode. On fresh or compacted context reload both once (`failure-recovery.md`). Re-read `spec_lock.md` once silently after P05, P10, P15, … when more pages follow.
   - **`Outline Mode: unrestricted`**: use `## IX. Content Outline (Reference)` (when present) as a mutable starting blueprint and author contiguous `01..N` slides directly from `sources/`, `Required Coverage`, and `spec_lock.md`, freely adapting slide splits, pacing, carriers, and every `(Reference)` visual/layout dimension (`svg_to_pptx.py` auto-derives PowerPoint theme colors and fonts for unlocked dimensions).
   - **`Outline Mode: planned`**: preserve `§IX` exact ordered roster and `(binding)` directives; trust latest `analysis/image_analysis.csv`.
 - **Live Preview (when requested or interactive browser review is active)**: start `python3 ${SKILL_DIR}/scripts/svg_editor/server.py <project_path> --live --daemon` without waiting (skip on headless/non-interactive runs unless `live-preview` was requested).
@@ -177,7 +177,7 @@ Read confirmed or selected modes/<id>.md and visual-styles/<id>.md
     ```bash
     python3 "${SKILL_DIR}/scripts/svg_quality_checker.py" "<project_path>" --canonical-authoring --stage early --receipt json
     ```
-    Review `carriers.framing` per `executor-base.md` §3. Resolve systematic issues — including repeated `readability_small_text_ratio` warnings or undersized body text — and briefly check visual-identity, copy-density, and layout-variety trajectory before P06 (`≤6` slides skip early gate).
+    Review the receipt per `executor-base.md` §3 and address systematic issues before P06.
 
 ---
 
@@ -196,8 +196,8 @@ Read confirmed or selected modes/<id>.md and visual-styles/<id>.md
    Pass `--native-charts-and-tables` for explicit editable charts/tables or structured `chart`/`table` slots (safe no-op when no native markers exist). `quick-verify` deterministically runs only needed inline expanders → canonical final `svg_quality_checker` (enforcing `spec_lock.md` and projection freshness) → `total_md_split.py` → `animation_config.py validate` → `finalize_svg.py` (`svg_final/`) → `svg_to_pptx.py --draft` → `pptx_preview.py --odp --json` (auto-skipped if LibreOffice is unavailable; never install LibreOffice) → `pptx_delivery_check.py`, returning a compact summary (`carriers`, `typography`, `delivery`, and `contact_sheet.png`).
 6. **Bounded visual inspection & publish (`exports/` holds ONLY final deliverables)**:
    - Cross-check suspected missing effects against `unpreviewed_effects` when present.
-   - Review `[CARRIERS]`, `checker.framing`, `checker.typography`, and `checker.warning_summary` per `executor-base.md` §3. When `preview_status: passed`, visually inspect `validation/preview/contact_sheet.png` **once** on a vision host and open individual `png/slide-XX.png` only for visually flagged pages or reported `text_container_overflow` / `image_over_text` / `crowded_sibling_panels` / `rule_crosses_text` / `smallest_slides` / `readability_body_too_small` / `readability_body_small_text` / `readability_small_text_ratio` outliers; when LibreOffice was unavailable (`preview_status: skipped_no_libreoffice`), skip contact-sheet inspection and never read stale previews.
-   - Fix **only real blockers or clear visual defects** (overlap, clipping, broken image, low contrast, undersized body copy, hollow dead-void cards, or a visual mismatch with the active identity per `executor-base.md` §1.2) in **at most ONE repair pass (≤2 `quick-verify` runs)** per `executor-base.md` §3; on clean pass publish immediately without chasing sub-pixel tweaks or `smallest_slides`.
+   - Review the receipt per `executor-base.md` §3. On a vision host with `preview_status: passed`, inspect `validation/preview/contact_sheet.png` once and open `png/slide-XX.png` only for flagged pages. Never use stale previews.
+   - Resolve blockers and clear visual defects in one consolidated repair pass at most (up to two `quick-verify` runs). Publish immediately on a clean pass.
    - Promote the exact verified draft bytes into `exports/` and snapshot `backup/<timestamp>/svg_output/`:
      ```bash
      python3 "${SKILL_DIR}/scripts/svg_to_pptx.py" "<project_path>" --publish-draft [--also-pdf]

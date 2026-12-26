@@ -34,16 +34,14 @@
 | viewBox | `{{VIEWBOX}}` |
 
 <!--
-For new Guided Mode runs, author the full 10-section plan below: keep explicitly
-restricted sections and subsections (from the user, reference_doc, or an installed
-template) in normal headings, and append `(Reference)` to AI-authored unrestricted
-sections or subsections (§III–§VII, §X, and `## IX. Content Outline (Reference)`
-when `Outline Mode: unrestricted`). Never tag §I, §II, §VIII, or `## Forbidden`
-as `(Reference)`. Older specs may omit unrestricted sections. Run
-`project_manager.py compile-lock <project_path>` after authoring so only explicit
-restrictions compile into `spec_lock.md`.
+Use all ten sections in new Guided plans. For explicit restrictions, empty lists
+and §V (binding) mandates, follow design_spec_reference.md §3. Mark open
+sections and subsections (Reference). Use compile-lock after authoring.
 
-## III. Visual Theme
+## III. Visual Theme (Reference)
+
+### AI Image Strategy (Reference)
+- **Image Rendering**: [preset or custom]
 
 ### Theme Style
 - **Mode**: [preset or custom]
@@ -57,7 +55,7 @@ restrictions compile into `spec_lock.md`.
 | Accent | #B85C38 | Primary highlight |
 | Body text | #1D2430 | Primary copy |
 
-## IV. Typography System
+## IV. Typography System (Reference)
 - **Title stack**: [PPT-safe stack]
 - **Body stack**: [PPT-safe stack]
 
@@ -68,16 +66,16 @@ restrictions compile into `spec_lock.md`.
 | Subtitle | 22 |
 | Annotation | 13 |
 
-## V. Layout Principles
-- **Hierarchy direction**: [macro direction only]
+## V. Layout Principles (Reference)
+- **Hierarchy direction**: [spatial hierarchy and whitespace]
 
-## VI. Icon Usage Specification
+## VI. Icon Usage Specification (Reference)
 - **Primary bundled library**: [chunk-filled|tabler-filled|tabler-outline|phosphor-duotone|none]
 
 | Icon Path | Meaning |
 | --- | --- |
 
-## VII. Visualization Reference List
+## VII. Visualization Reference List (Reference)
 | Page | Family | Template | Usage |
 | --- | --- | --- | --- |
 
@@ -99,9 +97,8 @@ Use the untagged heading for `Outline Mode: planned`. Keep Composition as a Refe
 - **Core message**: [fill]
 - **Content**: [fill]
 
-## X. Speaker Notes Requirements
-- **Generation**: enabled
-- **Content**: [requirements]
+## X. Speaker Notes Plan (Reference)
+- **Content**: [tone and division of detail]
 
 ## Forbidden
 - [verbatim user prohibition] (user)

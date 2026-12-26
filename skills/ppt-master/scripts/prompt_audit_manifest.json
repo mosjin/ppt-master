@@ -1607,15 +1607,6 @@
       },
       {
         "kind": "exact",
-        "fingerprint": "7bc60afc63e2",
-        "paths": [
-          "skills/ppt-master/references/visual-styles/blueprint.md",
-          "skills/ppt-master/references/visual-styles/dark-tech.md"
-        ],
-        "reason": "blueprint and dark-tech intentionally state the same sans + monospace font requirement."
-      },
-      {
-        "kind": "exact",
         "fingerprint": "2b12c90b8142",
         "paths": [
           "skills/ppt-master/workflows/create-template/create-deck.md",
@@ -2159,12 +2150,6 @@
           "owner_fingerprint": "5b44055e5571",
           "projections": [
             {
-              "path": "skills/ppt-master/references/strategist-image.md",
-              "role": "producer",
-              "fingerprint": "8cfa2a0a4334",
-              "reason": "The image planner carries an explicit preset ID into Design Spec section III without loading the catalog."
-            },
-            {
               "path": "skills/ppt-master/templates/spec_lock_reference.md",
               "role": "reference",
               "fingerprint": "7091aea92900",
@@ -2289,12 +2274,6 @@
               "role": "reference",
               "fingerprint": "505128e3c54a",
               "reason": "This reference mirrors the owner field grammar or ownership boundary."
-            },
-            {
-              "path": "skills/ppt-master/references/plan-core.md",
-              "role": "reference",
-              "fingerprint": "dcaa15c9eb32",
-              "reason": "This shared planning core states the reading-mode lean of the tag as a bias, not a quota; the grammar stays with the schema."
             }
           ]
         },
@@ -2462,7 +2441,7 @@
             {
               "path": "skills/ppt-master/references/strategist.md",
               "role": "producer",
-              "fingerprint": "710a5bfa816f",
+              "fingerprint": "c33197524ca0",
               "reason": "Strategist maps confirmed restrictions and defaults into design_spec.md."
             }
           ]
@@ -2480,13 +2459,13 @@
             {
               "path": "skills/ppt-master/references/executor-base.md",
               "role": "consumer",
-              "fingerprint": "da9fe7692ec6",
+              "fingerprint": "4d6c26301ea4",
               "reason": "Executor follows Outline Mode when reading sources or §IX."
             },
             {
               "path": "skills/ppt-master/references/strategist.md",
               "role": "producer",
-              "fingerprint": "073b2ac27e63",
+              "fingerprint": "22ddeec122bc",
               "reason": "Strategist maps confirmed restrictions and defaults into design_spec.md."
             },
             {
@@ -2498,7 +2477,7 @@
             {
               "path": "skills/ppt-master/templates/design_spec_reference.md",
               "role": "reference",
-              "fingerprint": "bf62867ca685",
+              "fingerprint": "27178f23d7dc",
               "reason": "This reference mirrors the design_spec.md owner grammar and boundary."
             },
             {
@@ -2510,7 +2489,7 @@
             {
               "path": "skills/ppt-master/workflows/generate-pptx.md",
               "role": "producer",
-              "fingerprint": "6958b987783f",
+              "fingerprint": "59f188b91198",
               "reason": "Guided Mode orchestrates confirmation persistence and conditional planning branches using this field."
             },
             {
@@ -2574,14 +2553,8 @@
             {
               "path": "skills/ppt-master/references/strategist.md",
               "role": "producer",
-              "fingerprint": "dfb353908994",
+              "fingerprint": "e9aceee1bf02",
               "reason": "Strategist maps confirmed restrictions and defaults into design_spec.md."
-            },
-            {
-              "path": "skills/ppt-master/workflows/generate-pptx.md",
-              "role": "producer",
-              "fingerprint": "dc361a016430",
-              "reason": "Guided Mode orchestrates confirmation persistence and conditional planning branches using this field."
             }
           ]
         },
@@ -2592,7 +2565,7 @@
             {
               "path": "skills/ppt-master/references/strategist.md",
               "role": "producer",
-              "fingerprint": "f7c92091c520",
+              "fingerprint": "f69ec57476f4",
               "reason": "Strategist maps confirmed restrictions and defaults into design_spec.md."
             },
             {
@@ -2602,117 +2575,9 @@
               "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
             },
             {
-              "path": "skills/ppt-master/references/visual-styles/blueprint.md",
-              "role": "consumer",
-              "fingerprint": "612188adbb07",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/brutalist.md",
-              "role": "consumer",
-              "fingerprint": "03261aec81ea",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/chalkboard.md",
-              "role": "consumer",
-              "fingerprint": "10d03ebdb975",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/dark-tech.md",
-              "role": "consumer",
-              "fingerprint": "8bc3ee47c3fa",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/data-journalism.md",
-              "role": "consumer",
-              "fingerprint": "c9f260926f85",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/editorial.md",
-              "role": "consumer",
-              "fingerprint": "26dfa2395acb",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/glassmorphism.md",
-              "role": "consumer",
-              "fingerprint": "d12b702df36e",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/ink-notes.md",
-              "role": "consumer",
-              "fingerprint": "d700eef7188b",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/ink-wash.md",
-              "role": "consumer",
-              "fingerprint": "4832f2aff4fd",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/memphis.md",
-              "role": "consumer",
-              "fingerprint": "6c904feaa8d6",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/paper-cut.md",
-              "role": "consumer",
-              "fingerprint": "f87459bd498b",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/photo-editorial.md",
-              "role": "consumer",
-              "fingerprint": "a1466ae0ff61",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/pixel-art.md",
-              "role": "consumer",
-              "fingerprint": "3442aaace444",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/sketch-notes.md",
-              "role": "consumer",
-              "fingerprint": "9ef351608928",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/soft-rounded.md",
-              "role": "consumer",
-              "fingerprint": "3b326235ee0e",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/swiss-minimal.md",
-              "role": "consumer",
-              "fingerprint": "015b5f81400f",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/vintage-poster.md",
-              "role": "consumer",
-              "fingerprint": "9ba62531cf6d",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
-              "path": "skills/ppt-master/references/visual-styles/zine.md",
-              "role": "consumer",
-              "fingerprint": "f5b08c0f8bd9",
-              "reason": "Visual-style catalog documents that image_usage: none suppresses illustration rows."
-            },
-            {
               "path": "skills/ppt-master/templates/design_spec_reference.md",
               "role": "reference",
-              "fingerprint": "e6156a46eaff",
+              "fingerprint": "61331be49a7d",
               "reason": "This reference mirrors the design_spec.md owner grammar and boundary."
             },
             {
@@ -2766,7 +2631,7 @@
             {
               "path": "skills/ppt-master/references/strategist.md",
               "role": "producer",
-              "fingerprint": "8bfdfbbe3e35",
+              "fingerprint": "2c50700695d0",
               "reason": "Strategist maps confirmed restrictions and defaults into design_spec.md."
             },
             {
@@ -2802,13 +2667,13 @@
             {
               "path": "skills/ppt-master/references/strategist.md",
               "role": "producer",
-              "fingerprint": "a18c3236c147",
+              "fingerprint": "8fc4a9f26a8b",
               "reason": "Strategist maps confirmed restrictions and defaults into design_spec.md."
             },
             {
               "path": "skills/ppt-master/workflows/generate-pptx.md",
               "role": "producer",
-              "fingerprint": "35b104f506a8",
+              "fingerprint": "e79c11e311cc",
               "reason": "Guided Mode orchestrates confirmation persistence and conditional planning branches using this field."
             }
           ]

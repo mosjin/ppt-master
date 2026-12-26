@@ -77,7 +77,7 @@ Every `svg_output/<slide>.svg` contains every visible element intended for that 
 ### 4.2 Editable Text Frames, Background Promotion & Leading
 
 - **One editable paragraph frame** — Keep each paragraph in one `<text>`. Continuation lines use direct-child `<tspan>` elements repeating the parent `x` with positive relative `dy`. Keep the first line as direct text, or start it with a same-`x` `<tspan dy="0">` when it contains inline runs. Inline emphasis stays non-positional.
-- **Leading starting ranges** (author as positive relative `dy`, never CSS `line-height`): multiline titles `1.2–1.3×`, dense body `1.4–1.5×`, ordinary body `1.5–1.6×`, breathing body `1.6–2.0×`.
+- **Leading** — Use positive relative `dy` for line spacing, never CSS `line-height`. Set titles tighter than prose and allow extra space for stacked marks or a more open reading rhythm.
 - **Native background promotion (flat mode)**: make the first visual element a direct full-canvas `<rect>` with solid, gradient, or preset-pattern fill (no transform, filter, clip, rounding, or stroke) → compiles to Slide `p:bg`.
 
 ### 4.3 Element Grouping (Mandatory)
@@ -99,7 +99,6 @@ Post-processing and export belong to [`generate-pptx.md`](../workflows/generate-
 
 Applies whenever no explicit user, template, or locked visual-style rule overrides it:
 
-- **Contrast & legibility**: keep meaning-bearing text clearly legible against its actual background (≥ 4.5:1 for body copy); never rely on color alone for critical distinctions. Size text for the viewing distance without silently miniaturizing core content to cram a box — reflow, restructure, or expand instead.
-- **Natural & multilingual wrapping**: break lines at natural phrase boundaries. Unspaced scripts (Thai, Lao, Khmer, Myanmar) break only at chosen word boundaries (never inserting spaces/ZWSP; keep native table cells single-line) and take upper-band leading alongside stacked-mark scripts (e.g. Vietnamese). Right-to-left lines keep one direction or start and end with RTL letters so preview and PowerPoint order match.
+- **Contrast & legibility** — Keep body contrast ≥ 4.5:1 on the actual background. Never rely on color alone for critical distinctions. Size text for the viewing distance and reflow crowded content.
+- **Natural & multilingual wrapping**: break lines at natural phrase boundaries. Unspaced scripts (Thai, Lao, Khmer, Myanmar) break only at chosen word boundaries (never inserting spaces/ZWSP; keep native table cells single-line) and use extra leading alongside stacked-mark scripts (e.g. Vietnamese). Right-to-left lines keep one direction or start and end with RTL letters so preview and PowerPoint order match.
 - **Localization**: match digit grouping, decimals, quotation marks, and unit spacing consistently to the deck's content language.
-- **Open titles & chrome**: treat titles as active elements of each slide's composition rather than automatic fixed top headers; include running headers, footers, or page numbers only when they perform real navigation or attribution.
