@@ -685,6 +685,19 @@ python3 scripts/svg_authoring_view.py <authoring-dir> --refresh-summary
 For new SVGs and templates see [`shared-standards-core.md`](../../references/shared-standards-core.md)
 §1.5 and the [registry checks](./svg-contract.md#15-authored-native-powerpoint-presets--machine-contract).
 
+## `edit_native_ops.py`
+
+Compact object query, run-level inspection, and preflighted conditional text edits for `edit-native-pptx` (`authoring-svg-flat/`) workspaces.
+
+```bash
+python3 scripts/edit_native_ops.py query <workspace> [--page <name_or_index>] [--kind <kind>] [--contains <substr>] [--editable-only] [--json]
+python3 scripts/edit_native_ops.py inspect <workspace> --page <name_or_index> (--ref <source_ref> | --id <element_id>) [--json]
+python3 scripts/edit_native_ops.py apply <workspace> (--ops-file <path.json> | --ops-json <json>) [--dry-run] [--json]
+```
+
+- `query` lists slide objects in compact one-line form (`page  ref  kind  editable  text_preview` plus total count) without reading full SVG XML; `inspect` surfaces paragraph/run boundaries, editable operations, native source locks/fields, and measured text width.
+- `apply` runs whole-batch preflight before any write: requires explicit page + unique `source_ref`/`element_id`, checks `expected`, `expected_matches`, and optional `source_sha256`, blocks non-slide scopes, opaque proxies, source locks/fields, and cross-run style-boundary replacements, then byte-splices only changed text runs via `guarded_svg_batch` so untouched pages stay `passthrough` during `svg_to_pptx.py --roundtrip`.
+
 ## Native connector bindings
 
 In `svg_slide.py`, give each target an `id` and draw shapes and connectors in either order.
