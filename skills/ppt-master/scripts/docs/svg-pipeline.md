@@ -1673,6 +1673,19 @@ python3 scripts/visual_review.py <project_path> [--pages <token> ...] [--contact
 - Renders are serialized by `<project>/.preview/.render.lock`, so concurrent invocation is safe.
 - Exit codes: `0` all requested pages rendered; `2` live-preview server unreachable or serving a different project; `3` playwright/chromium missing or unable to launch; `4` page-level render failure (details on stderr, partial output on disk).
 
+## `deck_rhythm.py`
+
+Read-only advisory review of a deck's title progression, per-slide framing/carrier rhythm, and consecutive body-layout similarity.
+
+```bash
+python3 scripts/deck_rhythm.py <project_or_svg_dir> [--preview-dir <dir>] [--with-preview] [--json]
+```
+
+- Automatically detects and strips running chrome (shared top headers, footers, page numbers across `>= 50%` of content slides) before scoring body composition similarity, so shared brand headers never trigger false layout-repetition runs.
+- Reuses `svg_quality/frame_density.py` for per-slide and deck-wide framing metrics without duplicating box counters.
+- With `--with-preview` or `--preview-dir <dir>` (when Pillow is installed), blends SVG spatial occupancy cosine similarity with chrome-cropped preview PNG edge correlation; works offline with stdlib only when previews or Pillow are absent.
+- Strictly advisory: consecutive similar content runs are reported for author judgment with zero composition quotas and exit code `0` for valid SVG rosters.
+
 ## `total_md_split.py`
 
 Split `total.md` into per-slide note files.
