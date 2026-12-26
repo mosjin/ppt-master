@@ -1052,6 +1052,53 @@ class QuickVerifyTests(unittest.TestCase):
         self.assertEqual(framing["shared_rules"], 6)
         self.assertEqual(framing["edge_bleed_photos"], 0)
 
+    def test_framing_long_filenames_trim_before_warnings_and_publish_fields(self) -> None:
+        from project_management.quick_verify import _json_receipt
+
+        long_pages = [f"0{i}_{'长' * 120}.svg" for i in range(1, 7)]
+        summary = {
+            "mode": "quick",
+            "status": "passed",
+            "slide_count": 12,
+            "checker": {
+                "passed": 10,
+                "total": 12,
+                "errors": 0,
+                "warnings": 2,
+                "p50_pt": 13.5,
+                "carriers": {"text_elements": 120},
+                "framing": {
+                    "content_panels": 24,
+                    "stroked_panels": 18,
+                    "stroked_per_slide": 1.5,
+                    "enclosed_text_pct": 38.0,
+                    "shared_rules": 12,
+                    "edge_bleed_photos": 2,
+                    "repeated_panel_pages": long_pages,
+                },
+                "warning_summary": [
+                    {"rule": "text_container_overflow", "count": 1, "files": ["02_a.svg"], "sample": "overflow"},
+                    {"rule": "crowded_sibling_panels", "count": 1, "files": ["03_b.svg"], "sample": "crowded"},
+                ],
+            },
+            "postflight": {"status": "passed", "quality_gate": "passed", "slides": 12},
+            "preview_status": "passed",
+            "contact_sheet": "validation/preview/contact_sheet.png",
+            "draft_pptx": "validation/preview/draft.pptx",
+            "publish_command": "python3 scripts/svg_to_pptx.py projects/demo --publish-draft",
+        }
+        raw = _json_receipt(summary)
+        self.assertLess(len(raw.encode("utf-8")) + 1, 2400)
+        parsed = json.loads(raw)
+        self.assertTrue(parsed.get("truncated"))
+        self.assertEqual(len(parsed["checker"]["warning_summary"]), 2)
+        self.assertIsNotNone(parsed["postflight"])
+        self.assertEqual(parsed["contact_sheet"], "validation/preview/contact_sheet.png")
+        self.assertEqual(parsed["draft_pptx"], "validation/preview/draft.pptx")
+        self.assertIn("--publish-draft", parsed["publish_command"])
+        kept_pages = (parsed["checker"].get("framing") or {}).get("repeated_panel_pages", [])
+        self.assertLess(len(kept_pages), 6)
+
     def test_delivery_error_surfaces_pdf_missing_text_tokens(self) -> None:
         from project_management.quick_verify import _delivery
 

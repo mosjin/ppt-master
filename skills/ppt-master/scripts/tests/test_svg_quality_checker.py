@@ -2684,3 +2684,62 @@ class AggregatedProjectErrorSummaryTests(unittest.TestCase):
             self.assertEqual(framing['edge_bleed_photos'], 1)
             self.assertGreater(framing['enclosed_text_pct'], 40.0)
             self.assertLess(framing['enclosed_text_pct'], 60.0)
+
+    def test_frame_density_respects_real_attrs_transforms_clips_and_order_invariance(self) -> None:
+        import xml.etree.ElementTree as ET
+        from svg_quality.frame_density import analyze_page_framing
+
+        def run(svg_text: str) -> dict:
+            root = ET.fromstring(svg_text)
+            parents = {id(c): p for p in root.iter() for c in p}
+            return analyze_page_framing(root, parents, (0.0, 0.0, 1280.0, 720.0))
+
+        # 1. Preset shape using real data-pptx-frame + connector using real data-pptx-start/end-shape-id
+        preset_and_conn = run(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">'
+            '<g id="card1" data-pptx-prst="roundRect" data-pptx-frame="80 120 300 180">'
+            '<path d="M 80 120 H 380 V 300 H 80 Z" fill="#FFFFFF" stroke="#CCCCCC"/>'
+            '<text x="100" y="180" font-size="18">Card 1</text></g>'
+            '<rect id="nodeA" x="500" y="120" width="240" height="140" fill="#FFFFFF" stroke="#CCCCCC"/>'
+            '<text x="520" y="180" font-size="18">Node A</text>'
+            '<g data-pptx-object="connector" data-pptx-start-shape-id="nodeA" data-pptx-end-shape-id="nodeB"/>'
+            '</svg>'
+        )
+        self.assertEqual(preset_and_conn['content_panels'], 1)
+        self.assertEqual(preset_and_conn['stroked_panels'], 1)
+        self.assertEqual(preset_and_conn['functional_frames'], 1)
+
+        # 2. Transforms, stroke-opacity=0 lines, legacy data-pptx-native, and clipped images
+        edge_cases = run(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">'
+            '<defs><clipPath id="win"><rect x="200" y="100" width="400" height="300"/></clipPath></defs>'
+            '<g clip-path="url(#win)"><image href="../images/a.jpg" x="0" y="0" width="1" height="1"/></g>'
+            '<g transform="translate(600, 0)"><rect x="80" y="120" width="260" height="160" fill="#FFFFFF" stroke="#CCCCCC"/></g>'
+            '<text x="100" y="180" font-size="18">Outside translated rect</text>'
+            '<line x1="60" y1="500" x2="1220" y2="500" stroke="#999999" stroke-opacity="0"/>'
+            '<g data-pptx-native="table"><rect x="80" y="400" width="300" height="180" fill="#FFF" stroke="#CCC"/>'
+            '<text x="100" y="450" font-size="18">Native cell</text></g>'
+            '</svg>'
+        )
+        self.assertEqual(edge_cases['edge_bleed_photos'], 0)
+        self.assertEqual(edge_cases['enclosed_text_pct'], 0.0)
+        self.assertEqual(edge_cases['shared_rules'], 0)
+        self.assertEqual(edge_cases['content_panels'], 0)
+
+        # 3. Repeated panel clustering is independent of XML ordering (200/220/240 vs 220/200/240)
+        def make_order(widths: tuple[int, int, int]) -> int:
+            rects = []
+            x = 60
+            for w in widths:
+                rects.append(
+                    f'<rect x="{x}" y="140" width="{w}" height="130" fill="#FFF" stroke="#CCC"/>'
+                    f'<text x="{x + 20}" y="200" font-size="18">Item</text>'
+                )
+                x += w + 30
+            return run('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">' + ''.join(rects) + '</svg>')[
+                'repeated_panel_groups'
+            ]
+
+        self.assertEqual(make_order((200, 220, 240)), 1)
+        self.assertEqual(make_order((220, 200, 240)), 1)
+        self.assertEqual(make_order((240, 200, 220)), 1)

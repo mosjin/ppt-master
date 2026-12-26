@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 
-from project_management.spec_blocks import is_reference_heading, outline_mode
+from project_management.spec_blocks import is_reference_heading, outline_mode, split_spec_blocks
 
 from ..drawingml.utils import svg_hidden_reason
 from .marker_common import _load_payload
@@ -315,29 +315,13 @@ def _outline_slides(spec_text: str) -> Iterator[tuple[int, list[str]]]:
     """Yield numbered Slide blocks within a planned (non-Reference) §IX only."""
     if outline_mode(spec_text) == "unrestricted":
         return
-    outline_match = _OUTLINE_SECTION_RE.search(spec_text)
-    if outline_match is None or is_reference_heading(outline_match.group(0)):
-        return
-    next_section = re.search(
-        r"^##[ \t]+",
-        spec_text[outline_match.end():],
-        flags=re.MULTILINE,
-    )
-    outline_end = (
-        outline_match.end() + next_section.start()
-        if next_section
-        else len(spec_text)
-    )
-    outline = spec_text[outline_match.end():outline_end]
-    slide_matches = list(_OUTLINE_SLIDE_RE.finditer(outline))
-    for index, slide_match in enumerate(slide_matches):
-        slide_num = int(slide_match.group(1))
-        block_end = (
-            slide_matches[index + 1].start()
-            if index + 1 < len(slide_matches)
-            else len(outline)
-        )
-        yield slide_num, outline[slide_match.end():block_end].splitlines()
+    outline_is_reference = False
+    for block in split_spec_blocks(spec_text).blocks:
+        if block.kind == "outline":
+            outline_is_reference = is_reference_heading(block.title)
+        elif block.kind == "slide" and not outline_is_reference:
+            slide_num = int(block.key.split(":")[1].partition("~")[0])
+            yield slide_num, spec_text[block.start:block.end].splitlines()[1:]
 
 
 def parse_design_spec_native_ready_by_slide(

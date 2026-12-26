@@ -40,6 +40,7 @@ from project_management.image_policy import design_image_sources, image_source_a
 from project_management.spec_blocks import (
     TEMPLATE_SPEC_NAME_RE as _TEMPLATE_SPEC_NAME_RE,
     image_resource_rows,
+    is_reference_heading,
     outline_mode,
     project_information,
     split_spec_blocks,
@@ -11816,9 +11817,15 @@ class SVGQualityChecker:
             r'^[ \t]*[-*+][ \t]+(?:\*\*|__)?Images?[ \t]*\(binding\)(?:\*\*|__)?[ \t]*[:：](.+)$',
             re.IGNORECASE | re.MULTILINE,
         )
+        if outline_mode(spec_text) == 'unrestricted':
+            return {}
         bound: dict[int, set[str]] = {}
+        outline_is_reference = False
         for block in split_spec_blocks(spec_text).blocks:
-            if block.kind != 'slide':
+            if block.kind == 'outline':
+                outline_is_reference = is_reference_heading(block.title)
+                continue
+            if block.kind != 'slide' or outline_is_reference:
                 continue
             number = int(block.key.split(':')[1].partition('~')[0])
             for match in binding_re.finditer(spec_text, block.start, block.end):

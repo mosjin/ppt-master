@@ -13,13 +13,20 @@ Examples:
     from svg_quality.frame_density import analyze_page_framing, summarize_deck_framing
 
 Dependencies:
-    Standard library and local SVG XML support.
+    Standard library and local SVG XML / affine transform support.
 """
 
 from __future__ import annotations
 
+from collections import deque
 import re
 from xml.etree import ElementTree as ET
+
+from svg_to_pptx.drawingml.utils import (
+    IDENTITY_MATRIX,
+    accumulated_transform_matrix,
+    transform_point,
+)
 
 from .xml_support import local_name
 
@@ -46,6 +53,8 @@ _RECT_LIKE_PRESETS = frozenset({
     "round2DiagRect",
     "plaque",
 })
+
+_CLIP_URL_RE = re.compile(r"url\(\s*['\"]?#([^)'\"]+)['\"]?\s*\)", re.IGNORECASE)
 
 
 def _parse_float(raw: str | None) -> float | None:
@@ -130,10 +139,22 @@ def _has_ancestor_attr(
     return False
 
 
+def _in_native_object_subtree(
+    element: ET.Element,
+    root: ET.Element,
+    parent_by_id: dict[int, ET.Element],
+) -> bool:
+    return (
+        _has_ancestor_attr(element, "data-pptx-replace-with", root, parent_by_id)
+        or _has_ancestor_attr(element, "data-pptx-native", root, parent_by_id)
+    )
+
+
 def _has_link_or_trigger_ancestor(
     element: ET.Element,
     root: ET.Element,
     parent_by_id: dict[int, ET.Element],
+    trigger_ids: set[str],
 ) -> bool:
     cur: ET.Element | None = element
     while cur is not None and cur is not root:
@@ -142,7 +163,8 @@ def _has_link_or_trigger_ancestor(
         if cur.get("href") or cur.get("{http://www.w3.org/1999/xlink}href"):
             if local_name(cur).casefold() != "image":
                 return True
-        if cur.get("data-pptx-trigger") is not None:
+        cid = (cur.get("id") or "").strip()
+        if cid and cid in trigger_ids:
             return True
         cur = parent_by_id.get(id(cur))
     return False
@@ -204,10 +226,106 @@ def _parse_bounds_attr(raw: str | None) -> tuple[float, float, float, float] | N
     return x, y, w, h
 
 
+def _safe_matrix(element: ET.Element, parent_by_id: dict[int, ET.Element]):
+    try:
+        return accumulated_transform_matrix(element, parent_by_id)
+    except (ValueError, TypeError):
+        return IDENTITY_MATRIX
+
+
+def _transform_box(
+    box: tuple[float, float, float, float],
+    matrix,
+) -> tuple[float, float, float, float]:
+    if matrix == IDENTITY_MATRIX:
+        return box
+    x, y, w, h = box
+    pts = [
+        transform_point(matrix, x, y),
+        transform_point(matrix, x + w, y),
+        transform_point(matrix, x, y + h),
+        transform_point(matrix, x + w, y + h),
+    ]
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    return min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
+
+
+def _intersect_boxes(
+    a: tuple[float, float, float, float],
+    b: tuple[float, float, float, float],
+) -> tuple[float, float, float, float] | None:
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    x1 = max(ax, bx)
+    y1 = max(ay, by)
+    x2 = min(ax + aw, bx + bw)
+    y2 = min(ay + ah, by + bh)
+    if x2 <= x1 or y2 <= y1:
+        return None
+    return x1, y1, x2 - x1, y2 - y1
+
+
+def _clip_rect_map(root: ET.Element) -> dict[str, tuple[float, float, float, float]]:
+    """Index simple rectangular <clipPath> definitions by id."""
+    clips: dict[str, tuple[float, float, float, float]] = {}
+    for elem in root.iter():
+        if local_name(elem).casefold() != "clippath":
+            continue
+        cid = (elem.get("id") or "").strip()
+        if not cid:
+            continue
+        rects = [c for c in elem if local_name(c).casefold() == "rect"]
+        if len(rects) != 1 or len(list(elem)) != 1:
+            continue
+        rect = rects[0]
+        rw = _parse_float(rect.get("width")) or 0.0
+        rh = _parse_float(rect.get("height")) or 0.0
+        if rw <= 0 or rh <= 0:
+            continue
+        rx = _parse_float(rect.get("x")) or 0.0
+        ry = _parse_float(rect.get("y")) or 0.0
+        clips[cid] = (rx, ry, rw, rh)
+    return clips
+
+
+def _effective_image_box(
+    elem: ET.Element,
+    root: ET.Element,
+    parent_by_id: dict[int, ET.Element],
+    clip_rects: dict[str, tuple[float, float, float, float]],
+) -> tuple[float, float, float, float] | None:
+    """Resolve an <image> bounding box in slide coordinates, intersecting ancestor clips."""
+    ix = _parse_float(elem.get("x")) or 0.0
+    iy = _parse_float(elem.get("y")) or 0.0
+    iw = _parse_float(elem.get("width")) or 0.0
+    ih = _parse_float(elem.get("height")) or 0.0
+    if iw <= 0 or ih <= 0:
+        return None
+    box: tuple[float, float, float, float] | None = _transform_box(
+        (ix, iy, iw, ih), _safe_matrix(elem, parent_by_id),
+    )
+    cur: ET.Element | None = elem
+    while cur is not None and cur is not root and box is not None:
+        clip_raw = _inline_style(cur).get("clip-path") or cur.get("clip-path") or ""
+        if match := _CLIP_URL_RE.search(clip_raw):
+            clip_box = clip_rects.get(match.group(1))
+            if clip_box is not None:
+                clip_page = _transform_box(clip_box, _safe_matrix(cur, parent_by_id))
+                box = _intersect_boxes(box, clip_page)
+        cur = parent_by_id.get(id(cur))
+    return box
+
+
 def _connector_target_ids(root: ET.Element) -> set[str]:
     targets: set[str] = set()
     for elem in root.iter():
-        for attr in ("data-pptx-start-target", "data-pptx-end-target"):
+        for attr in (
+            "data-pptx-start-shape-id",
+            "data-pptx-end-shape-id",
+            "data-pptx-start-target",
+            "data-pptx-end-target",
+        ):
             raw = (elem.get(attr) or "").strip()
             if raw:
                 targets.add(raw.split(":", 1)[0].strip())
@@ -231,28 +349,35 @@ def _strictly_inside(
 
 
 def _repeated_size_clusters(boxes: list[tuple[float, float, float, float]]) -> int:
-    """Count distinct size clusters with >= 3 similarly sized panels (12% tolerance)."""
-    if len(boxes) < 3:
+    """Count order-independent size clusters with >= 3 similarly sized panels (12% tolerance)."""
+    n = len(boxes)
+    if n < 3:
         return 0
-    used = [False] * len(boxes)
+    dims = [(b[2], b[3]) for b in boxes]
+    visited = [False] * n
     clusters = 0
-    for i, (_, _, wi, hi) in enumerate(boxes):
-        if used[i]:
+    for start in range(n):
+        if visited[start]:
             continue
-        members = [i]
-        for j in range(i + 1, len(boxes)):
-            if used[j]:
-                continue
-            _, _, wj, hj = boxes[j]
-            if (
-                abs(wi - wj) <= 0.12 * max(wi, wj)
-                and abs(hi - hj) <= 0.12 * max(hi, hj)
-            ):
-                members.append(j)
-        if len(members) >= 3:
+        queue: deque[int] = deque([start])
+        visited[start] = True
+        size = 0
+        while queue:
+            cur = queue.popleft()
+            size += 1
+            wc, hc = dims[cur]
+            for nxt in range(n):
+                if visited[nxt]:
+                    continue
+                wn, hn = dims[nxt]
+                if (
+                    abs(wc - wn) <= 0.12 * max(wc, wn)
+                    and abs(hc - hn) <= 0.12 * max(hc, hn)
+                ):
+                    visited[nxt] = True
+                    queue.append(nxt)
+        if size >= 3:
             clusters += 1
-            for m in members:
-                used[m] = True
     return clusters
 
 
@@ -260,6 +385,8 @@ def analyze_page_framing(
     root: ET.Element,
     parent_by_id: dict[int, ET.Element],
     canvas: tuple[float, float, float, float],
+    *,
+    trigger_ids: set[str] | None = None,
 ) -> dict:
     """Return objective per-page framing telemetry (informational, never blocking)."""
     vx, vy, vw, vh = canvas
@@ -268,6 +395,8 @@ def analyze_page_framing(
     canvas_area = vw * vh
     min_dim = min(vw, vh)
     target_ids = _connector_target_ids(root)
+    active_triggers = set(trigger_ids or ())
+    clip_rects = _clip_rect_map(root)
 
     # 1. Collect ordinary prose text anchors outside native replacement subtrees.
     text_anchors: list[tuple[float, float]] = []
@@ -276,7 +405,7 @@ def analyze_page_framing(
             continue
         if local_name(elem) != "text":
             continue
-        if _has_ancestor_attr(elem, "data-pptx-replace-with", root, parent_by_id):
+        if _in_native_object_subtree(elem, root, parent_by_id):
             continue
         content = "".join(elem.itertext()).strip()
         if not content:
@@ -285,7 +414,8 @@ def analyze_page_framing(
         ty = _parse_float(elem.get("y"))
         if tx is None or ty is None:
             continue
-        text_anchors.append((tx, ty))
+        px, py = transform_point(_safe_matrix(elem, parent_by_id), tx, ty)
+        text_anchors.append((px, py))
 
     # 2. Collect visible mid-size rectangular panels outside native objects.
     content_boxes: list[tuple[float, float, float, float]] = []
@@ -296,7 +426,7 @@ def analyze_page_framing(
     for elem in root.iter():
         if elem is root or _is_hidden_or_non_visual(elem, root, parent_by_id):
             continue
-        if _has_ancestor_attr(elem, "data-pptx-replace-with", root, parent_by_id):
+        if _in_native_object_subtree(elem, root, parent_by_id):
             continue
 
         tag = local_name(elem)
@@ -307,8 +437,9 @@ def analyze_page_framing(
 
         prst = (elem.get("data-pptx-prst") or "").strip()
         if prst in _RECT_LIKE_PRESETS:
-            box = _parse_bounds_attr(elem.get("data-pptx-bounds"))
-            if box is not None:
+            raw_box = _parse_bounds_attr(elem.get("data-pptx-frame") or elem.get("data-pptx-bounds"))
+            if raw_box is not None:
+                box = _transform_box(raw_box, _safe_matrix(elem, parent_by_id))
                 # Inspect the preset's own geometry children for stroke/fill.
                 for child in elem.iter():
                     ctag = local_name(child)
@@ -327,7 +458,7 @@ def analyze_page_framing(
             rw = _parse_float(elem.get("width")) or 0.0
             rh = _parse_float(elem.get("height")) or 0.0
             if rw > 0 and rh > 0:
-                box = (rx, ry, rw, rh)
+                box = _transform_box((rx, ry, rw, rh), _safe_matrix(elem, parent_by_id))
                 is_stroked = _has_visible_stroke(elem, root, parent_by_id)
                 is_filled = _has_visible_fill(elem, root, parent_by_id)
         else:
@@ -344,7 +475,7 @@ def analyze_page_framing(
 
         is_functional = (
             (elem_id and elem_id in target_ids)
-            or _has_link_or_trigger_ancestor(elem, root, parent_by_id)
+            or _has_link_or_trigger_ancestor(elem, root, parent_by_id, active_triggers)
         )
         if is_functional:
             functional_frames += 1
@@ -377,14 +508,16 @@ def analyze_page_framing(
     )
     repeated_groups = _repeated_size_clusters(content_boxes)
 
-    # 5. Open shared hairline rules (horizontal or vertical lines outside native objects & cards).
+    # 5. Open shared hairline rules (visible horizontal/vertical lines outside native objects & cards).
     shared_rules = 0
     for elem in root.iter():
         if elem is root or _is_hidden_or_non_visual(elem, root, parent_by_id):
             continue
         if local_name(elem) != "line":
             continue
-        if _has_ancestor_attr(elem, "data-pptx-replace-with", root, parent_by_id):
+        if _in_native_object_subtree(elem, root, parent_by_id):
+            continue
+        if not _has_visible_stroke(elem, root, parent_by_id):
             continue
         x1 = _parse_float(elem.get("x1"))
         y1 = _parse_float(elem.get("y1"))
@@ -392,30 +525,33 @@ def analyze_page_framing(
         y2 = _parse_float(elem.get("y2"))
         if None in (x1, y1, x2, y2):
             continue
-        dx = abs(x2 - x1)  # type: ignore[operator]
-        dy = abs(y2 - y1)  # type: ignore[operator]
+        mat = _safe_matrix(elem, parent_by_id)
+        px1, py1 = transform_point(mat, x1, y1)  # type: ignore[arg-type]
+        px2, py2 = transform_point(mat, x2, y2)  # type: ignore[arg-type]
+        dx = abs(px2 - px1)
+        dy = abs(py2 - py1)
         is_axis_aligned = (dx <= 1.0 and dy >= 0.08 * min_dim) or (dy <= 1.0 and dx >= 0.08 * min_dim)
         if not is_axis_aligned:
             continue
-        mx = (x1 + x2) / 2.0  # type: ignore[operator]
-        my = (y1 + y2) / 2.0  # type: ignore[operator]
+        mx = (px1 + px2) / 2.0
+        my = (py1 + py2) / 2.0
         if any(_point_in_box(mx, my, b) for b in content_boxes):
             continue
         shared_rules += 1
 
-    # 6. Edge-bleed photos (touching at least one canvas edge within 2 px).
+    # 6. Edge-bleed photos (visible cropped bbox touching at least one canvas edge within 2 px).
     edge_bleed_photos = 0
     for elem in root.iter():
         if elem is root or _is_hidden_or_non_visual(elem, root, parent_by_id):
             continue
         if local_name(elem) != "image":
             continue
-        ix = _parse_float(elem.get("x")) or 0.0
-        iy = _parse_float(elem.get("y")) or 0.0
-        iw = _parse_float(elem.get("width")) or 0.0
-        ih = _parse_float(elem.get("height")) or 0.0
-        if iw <= 0 or ih <= 0:
+        if _in_native_object_subtree(elem, root, parent_by_id):
             continue
+        img_box = _effective_image_box(elem, root, parent_by_id, clip_rects)
+        if img_box is None:
+            continue
+        ix, iy, iw, ih = img_box
         touches_edge = (
             ix <= vx + 2.0
             or iy <= vy + 2.0
@@ -443,21 +579,10 @@ def summarize_deck_framing(page_entries: list[tuple[str, dict]]) -> dict:
     """Aggregate per-page framing observations across a partial or full deck."""
     pages = len(page_entries)
     if pages == 0:
-        return {
-            "pages": 0,
-            "content_panels": 0,
-            "content_per_slide": 0.0,
-            "stroked_panels": 0,
-            "stroked_per_slide": 0.0,
-            "repeated_panel_pages": [],
-            "nested_panels": 0,
-            "enclosed_text_pct": 0.0,
-            "shared_rules": 0,
-            "edge_bleed_photos": 0,
-            "functional_frames": 0,
-        }
+        return {}
     content_panels = sum(int(entry.get("content_panels", 0)) for _, entry in page_entries)
     stroked_panels = sum(int(entry.get("stroked_panels", 0)) for _, entry in page_entries)
+    repeated_groups = sum(int(entry.get("repeated_panel_groups", 0)) for _, entry in page_entries)
     nested_panels = sum(int(entry.get("nested_panels", 0)) for _, entry in page_entries)
     ordinary_text = sum(int(entry.get("ordinary_text_count", 0)) for _, entry in page_entries)
     enclosed_text = sum(int(entry.get("enclosed_text_count", 0)) for _, entry in page_entries)
@@ -473,8 +598,11 @@ def summarize_deck_framing(page_entries: list[tuple[str, dict]]) -> dict:
         "content_per_slide": round(content_panels / pages, 2),
         "stroked_panels": stroked_panels,
         "stroked_per_slide": round(stroked_panels / pages, 2),
+        "repeated_panel_groups": repeated_groups,
         "repeated_panel_pages": repeated_pages,
         "nested_panels": nested_panels,
+        "ordinary_text_count": ordinary_text,
+        "enclosed_text_count": enclosed_text,
         "enclosed_text_pct": round(100.0 * enclosed_text / ordinary_text, 1) if ordinary_text else 0.0,
         "shared_rules": shared_rules,
         "edge_bleed_photos": edge_bleed_photos,

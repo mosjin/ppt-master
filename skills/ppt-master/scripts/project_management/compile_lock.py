@@ -33,6 +33,7 @@ from .project_specs import (
     validate_markdown_text,
 )
 from .spec_blocks import (
+    REFERENCE_ALLOWED_SECTIONS,
     field_rows,
     image_resource_rows,
     is_reference_heading,
@@ -298,16 +299,27 @@ def render_lock(design: str, project: Path) -> str:
     info = project_information(design)
     sections = {}
     slides = {}
-    reference_sections: set[str] = set()
+    seen_sections: set[str] = set()
+    current_outline_is_reference = False
+    mode = outline_mode(design)
     for block in split_spec_blocks(design).blocks:
         body = design[block.start:block.end]
         if block.kind == "slide":
-            if "IX" not in reference_sections:
+            if not current_outline_is_reference and mode != "unrestricted":
                 slides["P" + block.key.removeprefix("slide:")] = _fields(body)
         elif block.kind in ("section", "outline"):
-            if is_reference_heading(block.title):
-                reference_sections.add(block.section)
-            else:
+            key_norm = block.section.casefold()
+            if key_norm in seen_sections:
+                raise ValueError(f"design_spec.md: duplicate H2 section {block.section!r}")
+            seen_sections.add(key_norm)
+            is_ref = is_reference_heading(block.title)
+            if is_ref and block.section not in REFERENCE_ALLOWED_SECTIONS:
+                raise ValueError(
+                    f"design_spec.md: section {block.title!r} cannot use (Reference)"
+                )
+            if block.kind == "outline":
+                current_outline_is_reference = is_ref
+            if not is_ref:
                 sections[block.section] = body
 
     canvas = _fields(sections.get("II", ""))

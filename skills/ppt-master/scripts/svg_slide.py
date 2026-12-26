@@ -389,9 +389,22 @@ def _divider_segments(
             raise ValueError(f"Divider {name} must be finite")
     mode = axis.strip().lower()
     if mode == "auto":
-        dx = max(b.x for b in boxes) - min(b.x for b in boxes)
-        dy = max(b.y for b in boxes) - min(b.y for b in boxes)
-        mode = "vertical" if dx >= dy else "horizontal"
+        by_x = sorted(boxes, key=lambda b: (b.x, b.y))
+        by_y = sorted(boxes, key=lambda b: (b.y, b.x))
+        x_gaps = [b.x - a.right for a, b in zip(by_x, by_x[1:])]
+        y_gaps = [b.y - a.bottom for a, b in zip(by_y, by_y[1:])]
+        x_sep = all(g >= -1e-6 for g in x_gaps)
+        y_sep = all(g >= -1e-6 for g in y_gaps)
+        if x_sep and not y_sep:
+            mode = "vertical"
+        elif y_sep and not x_sep:
+            mode = "horizontal"
+        elif x_sep and y_sep:
+            mode = "vertical" if min(x_gaps) >= min(y_gaps) else "horizontal"
+        else:
+            raise ValueError(
+                "Regions overlap along both axes; pass axis='vertical' or axis='horizontal' explicitly"
+            )
     elif mode in ("v", "vertical"):
         mode = "vertical"
     elif mode in ("h", "horizontal"):
@@ -2109,13 +2122,25 @@ class Group:
                 content, spans, style = "", entry, {}
             else:
                 raise ValueError("Each text_stack item must be str, (content, style), spans list, or dict")
+            if style.get("rotate"):
+                raise ValueError("text_stack() does not support rotated items; place rotated text with g.text()")
+            if container and "container" in style and not style["container"]:
+                raise ValueError("Cannot disable container check on an item when text_stack(container=True)")
+            raw_italic = style.get("italic", False)
+            if not isinstance(raw_italic, bool):
+                raise ValueError("italic must be a boolean")
+            raw_style = style.get("style", "normal")
+            if raw_italic:
+                if raw_style not in ("normal", "italic"):
+                    raise ValueError("Pass either italic=True or style=..., not conflicting values")
+                raw_style = "italic"
             measure_kwargs = {
                 k: style[k]
-                for k in ("size", "font", "weight", "style", "leading", "letter_spacing", "preserve_space")
+                for k in ("size", "font", "weight", "leading", "letter_spacing", "preserve_space")
                 if k in style
             }
-            if style.get("italic") is True and "style" not in measure_kwargs:
-                measure_kwargs["style"] = "italic"
+            if raw_style != "normal" or "style" in style:
+                measure_kwargs["style"] = raw_style
             metrics = self._slide.measure_text(content, box.w, spans=spans, **measure_kwargs)
             heights.append(float(metrics["height"]))
             parsed.append((content, spans, style))
@@ -2130,21 +2155,34 @@ class Group:
 
         tops: list[float] = []
         bottoms: list[float] = []
-        for idx, (content, spans, style) in enumerate(parsed):
-            item_style = dict(style)
-            item_align = _text_align(item_style.pop("align", align))
-            item_style.pop("valign", None)
-            item_style.pop("box_h", None)
-            item_container = item_style.pop("container", box if container else None)
-            x = {"start": box.x, "middle": box.cx, "end": box.right}[item_align]
-            tops.append(cur_y)
-            bottom_y = self.text(
-                x, cur_y, box.w, content, spans=spans, align=item_align,
-                container=item_container, **item_style,
-            )
-            bottoms.append(bottom_y)
-            if idx < len(step_gaps):
-                cur_y = bottom_y + step_gaps[idx]
+        saved_children = len(self._content)
+        saved_frames = len(self._frames)
+        saved_accents = len(self._accent_spans) if self._accent_spans is not None else None
+        saved_rotated = len(self._rotated_text) if self._rotated_text is not None else None
+        try:
+            for idx, (content, spans, style) in enumerate(parsed):
+                item_style = dict(style)
+                item_align = _text_align(item_style.pop("align", align))
+                item_style.pop("valign", None)
+                item_style.pop("box_h", None)
+                item_container = item_style.pop("container", box if container else None)
+                x = {"start": box.x, "middle": box.cx, "end": box.right}[item_align]
+                tops.append(cur_y)
+                bottom_y = self.text(
+                    x, cur_y, box.w, content, spans=spans, align=item_align,
+                    container=item_container, **item_style,
+                )
+                bottoms.append(bottom_y)
+                if idx < len(step_gaps):
+                    cur_y = bottom_y + step_gaps[idx]
+        except Exception:
+            del self._content[saved_children:]
+            del self._frames[saved_frames:]
+            if saved_accents is not None and self._accent_spans is not None:
+                del self._accent_spans[saved_accents:]
+            if saved_rotated is not None and self._rotated_text is not None:
+                del self._rotated_text[saved_rotated:]
+            raise
 
         stack_bounds = Rect(box.x, tops[0], box.w, max(bottoms[-1] - tops[0], 1e-6))
         return TextStackResult(

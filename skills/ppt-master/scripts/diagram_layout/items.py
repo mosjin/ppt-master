@@ -202,8 +202,11 @@ def _node_sites(group, spec, layout):
     groups = {child.get("id"): child for child in group.findall("g")}
     targets = {}
     for index, node in enumerate(spec.nodes, 1):
-        style = layout.nodes[node.id].item.metrics.node.item_style
-        if style == "underline":
+        placed_node = layout.nodes[node.id].item.metrics.node
+        style = placed_node.item_style
+        if style == "underline" or (
+            style in ("top-rule", "left-accent") and (placed_node.fill or "").strip().lower() == "none"
+        ):
             continue
         # Node painters draw the backing surface first. A projecting seal may
         # be the actual contact on a badge card, independently of the panel.

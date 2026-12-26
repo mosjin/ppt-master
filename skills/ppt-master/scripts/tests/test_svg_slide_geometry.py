@@ -322,3 +322,44 @@ class GeometryTests(unittest.TestCase):
             g.text_stack(r, [])
         with self.assertRaisesRegex(ValueError, "Expected 1 gaps"):
             g.text_stack(r, ["a", "b"], gaps=[4, 8])
+
+    def test_dividers_auto_staggered_columns_and_text_stack_hardening(self) -> None:
+        # 1. Staggered columns separated horizontally (overlapping vertically) get a vertical divider at x=160.
+        s = Slide()
+        staggered = [Rect(50, 50, 100, 400), Rect(170, 250, 100, 200)]
+        g = s.group("stagger")
+        g.dividers(staggered, axis="auto")
+        lines = [el for el in g._content if el.tag == "line"]
+        self.assertEqual(len(lines), 1)
+        x1, y1 = float(lines[0].get("x1")), float(lines[0].get("y1"))
+        x2, y2 = float(lines[0].get("x2")), float(lines[0].get("y2"))
+        self.assertAlmostEqual(x1, 160.0, places=3)
+        self.assertAlmostEqual(x2, 160.0, places=3)
+        self.assertLess(y1, y2)
+
+        # Overlapping on both axes rejects axis='auto'.
+        with self.assertRaisesRegex(ValueError, "overlap along both axes"):
+            g.dividers([Rect(50, 50, 200, 200), Rect(150, 150, 200, 200)], axis="auto")
+
+        # 2. text_stack normalizes style='normal' + italic=True identically in pre-measure & draw.
+        s2 = Slide()
+        g2 = s2.group("italic-parity")
+        box = Rect(50, 50, 151, 150)
+        res = g2.text_stack(
+            box,
+            [("This is a test", {"font": "Segoe UI", "size": 24, "style": "normal", "italic": True})],
+            valign="bottom",
+        )
+        self.assertAlmostEqual(res.bottom, box.bottom, delta=1.5)
+
+        # 3. text_stack rejects rotated items and item-level container=None when stack container=True.
+        with self.assertRaisesRegex(ValueError, "rotated"):
+            g2.text_stack(box, [("Rot", {"rotate": 90})])
+        with self.assertRaisesRegex(ValueError, "container"):
+            g2.text_stack(Rect(50, 50, 200, 30), ["ONE", ("TWO", {"container": None})], container=True)
+
+        # 4. Atomic rollback: overflow on item 2 leaves zero partial <text> nodes in the group.
+        g3 = s2.group("atomic")
+        with self.assertRaises(ValueError):
+            g3.text_stack(Rect(50, 50, 200, 34), [("First", {"size": 22}), ("Second", {"size": 22})], container=True)
+        self.assertEqual(len(list(g3._content)), 0)

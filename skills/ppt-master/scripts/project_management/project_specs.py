@@ -32,12 +32,15 @@ from .paths import (
     SKILL_DIR,
 )
 from .spec_blocks import (
+    REFERENCE_ALLOWED_SECTIONS,
     field_rows,
     is_reference_heading,
     markdown_headings,
+    markdown_lines,
     page_count_bounds,
     project_information,
     split_spec_blocks,
+    strip_closing_hashes,
 )
 
 try:
@@ -212,6 +215,7 @@ def _parse_markdown_sections(
     errors: list[str] = []
 
     for index, heading_match in enumerate(headings):
+        heading_text = strip_closing_hashes(heading_match.group(1).strip())
         body_start = heading_match.end()
         body_end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
         body = text[body_start:body_end]
@@ -221,9 +225,9 @@ def _parse_markdown_sections(
         for field_match in _MARKDOWN_DATA_LINE_RE.finditer(body):
             field_name = field_match.group(1).strip()
             field_key = field_name
-            if field_key in fields and report_duplicate_fields and heading_match[1] != "forbidden":
+            if field_key in fields and report_duplicate_fields and heading_text != "forbidden":
                 errors.append(
-                    f"section '{heading_match.group(1).strip()}' repeats data key "
+                    f"section '{heading_text}' repeats data key "
                     f"'{field_name}'"
                 )
                 continue
@@ -232,13 +236,14 @@ def _parse_markdown_sections(
 
         sections.append(
             {
-                "heading": heading_match.group(1).strip(),
+                "heading": heading_text,
                 "offset": heading_match.start(),
+                "end": body_end,
                 "body": body,
                 "fields": fields,
                 "field_names": field_names,
                 "subheadings": [
-                    match.group(1).strip()
+                    strip_closing_hashes(match.group(1).strip())
                     for match in _MARKDOWN_SUBHEADING_RE.finditer(body)
                 ],
             }
@@ -894,11 +899,66 @@ def _validate_page_count(value: str, mode: str) -> int | None:
     return page_count_bounds(value)[1]
 
 
+_RESERVED_NON_REFERENCE_HEADING_RE = re.compile(
+    r"^(?:(I|II|VIII|XI)\.(?:[ \t]|$)|(Forbidden|pptx_structure|pptx_masters|pptx_layouts|page_pptx_layouts|page_layouts)\b)",
+    re.IGNORECASE,
+)
+_DESIGN_ROMAN_HEADING_RE = re.compile(r"^([IVXLCDM]+)\.(?:[ \t]|$)", re.IGNORECASE)
+_BINDING_IMAGE_LINE_RE = re.compile(
+    r"^[ \t]*[-*+][ \t]+(?:\*\*|__)?Images?[ \t]*\(binding\)(?:\*\*|__)?[ \t]*[:：]",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _validate_design_spec_headings(
+    markdown_name: str,
+    sections: list[dict[str, object]],
+) -> list[str]:
+    """Reject duplicate reserved sections and illegal (Reference)/Forbidden H2 variants."""
+    errors: list[str] = []
+    seen_reserved: dict[str, str] = {}
+    for section in sections:
+        heading = str(section["heading"]).strip()
+        if re.match(r"^Forbidden\b", heading, re.IGNORECASE) and heading != "Forbidden":
+            errors.append(
+                f"{markdown_name} schema: section '{heading}' is invalid; "
+                "use '## Forbidden' and place '(user)' at the end of each prohibition line"
+            )
+            continue
+        roman = _DESIGN_ROMAN_HEADING_RE.match(heading)
+        if roman:
+            sec_key = roman.group(1).upper()
+            if is_reference_heading(heading) and sec_key not in REFERENCE_ALLOWED_SECTIONS:
+                errors.append(
+                    f"{markdown_name} schema: section '{heading}' cannot use (Reference)"
+                )
+            if sec_key in seen_reserved:
+                errors.append(
+                    f"{markdown_name} schema: section '§{sec_key}' appears more than once "
+                    f"('{seen_reserved[sec_key]}' and '{heading}')"
+                )
+            else:
+                seen_reserved[sec_key] = heading
+        elif _RESERVED_NON_REFERENCE_HEADING_RE.match(heading):
+            sec_key = heading.split()[0].casefold()
+            if is_reference_heading(heading):
+                errors.append(
+                    f"{markdown_name} schema: section '{heading}' cannot use (Reference)"
+                )
+            if sec_key in seen_reserved:
+                errors.append(
+                    f"{markdown_name} schema: section '{sec_key}' appears more than once"
+                )
+            else:
+                seen_reserved[sec_key] = heading
+    return errors
+
+
 def _unrestricted_conflicts(
     fields: dict[str, str],
     text: str,
     *,
-    reference_outline: bool = False,
+    reference_outline_span: tuple[int, int] | None = None,
 ) -> list[str]:
     """Identify planning decisions which require an explicit page roster."""
     conflicts = []
@@ -913,15 +973,28 @@ def _unrestricted_conflicts(
             r"\b(structured|mirror)\b", value, re.I
         ):
             conflicts.append(key)
-    if re.search(r"(?im)^##[ \t]+(?:pptx_masters|pptx_layouts|page_pptx_layouts|page_layouts)\s*$", text):
+    has_structured_map = False
+    has_structured_field = False
+    for _, raw_line in markdown_lines(text):
+        stripped = raw_line.strip()
+        if re.fullmatch(
+            r"##[ \t]+(?:pptx_masters|pptx_layouts|page_pptx_layouts|page_layouts)",
+            strip_closing_hashes(stripped),
+            re.I,
+        ):
+            has_structured_map = True
+        if re.fullmatch(r"-[ \t]+(?:mode:[ \t]+structured|template_reuse_scope:[ \t]+mirror)", stripped, re.I):
+            has_structured_field = True
+    if has_structured_map:
         conflicts.append("structured mappings")
-    if re.search(r"(?im)^-[ \t]+(?:mode:[ \t]+structured|template_reuse_scope:[ \t]+mirror)\s*$", text):
+    if has_structured_field:
         conflicts.append("structured template")
-    if not reference_outline and any(
-        re.match(r"^#{3,6}\s+Slide\s+(?:\d+|NN)\b", line.strip(), re.I)
-        for _, _, line in markdown_headings(text)
-    ):
-        conflicts.append("Slide blocks")
+    for offset, _, line in markdown_headings(text):
+        if re.match(r"^#{3,6}\s+Slide\s+(?:\d+|NN)\b", line.strip(), re.I):
+            if reference_outline_span is not None and reference_outline_span[0] <= offset < reference_outline_span[1]:
+                continue
+            conflicts.append("Slide blocks")
+            break
     return conflicts
 
 
@@ -969,9 +1042,15 @@ def _validate_slides(
     outline_is_reference = outline is not None and is_reference_heading(str(outline["heading"]))
     body = str(outline["body"]).strip() if outline else ""
     if mode == "unrestricted":
-        conflicts = _unrestricted_conflicts(info, text, reference_outline=outline_is_reference)
+        span = (int(outline["offset"]), int(outline["end"])) if outline_is_reference and outline is not None else None
+        conflicts = _unrestricted_conflicts(info, text, reference_outline_span=span)
         if conflicts:
             errors.append(f"{prefix}Outline Mode unrestricted conflicts with {', '.join(conflicts)}; use planned")
+        if outline_is_reference and _BINDING_IMAGE_LINE_RE.search(body):
+            errors.append(
+                f"{prefix}Images (binding) is not allowed inside '## IX. Content Outline (Reference)'; "
+                "use Outline Mode: planned or remove (binding)"
+            )
         if (
             not outline_is_reference
             and body
@@ -1006,7 +1085,16 @@ def _validate_slides(
                 f"{prefix}expected Slide {index:02d}, found '{slide.title}'; "
                 "Slide numbers must be unique and consecutive from 01"
             )
-        fields = {m[1]: m[2] for m in _MARKDOWN_DATA_LINE_RE.finditer(text[slide.start:slide.end])}
+        slide_body = text[slide.start:slide.end]
+        for _, level, hline in markdown_headings(slide_body):
+            if hline.strip() == slide.title.strip():
+                continue
+            if level >= 3 and is_reference_heading(hline):
+                errors.append(
+                    f"{prefix}'{slide.title}' cannot contain nested (Reference) subheading '{hline.strip()}'; "
+                    "keep Reference notes outside planned Slide blocks or use Outline Mode: unrestricted"
+                )
+        fields = {m[1]: m[2] for m in _MARKDOWN_DATA_LINE_RE.finditer(slide_body)}
         for name in slide_contract["required_fields"]:
             if not _normalize_schema_value(fields.get(name, "")):
                 errors.append(f"{prefix}'{slide.title}' is missing non-empty field '{name}'")
@@ -1440,6 +1528,9 @@ def validate_markdown_text(
                     f"{markdown_name} schema: contains {len(matches)} unresolved "
                     f"placeholder(s) matching '{pattern}'"
                 )
+
+    if schema.get("$id") == "ppt-master://schemas/design-spec/v1":
+        errors.extend(_validate_design_spec_headings(markdown_name, sections))
 
     matched: dict[str, dict[str, object] | None] = {}
     for definition in definitions:

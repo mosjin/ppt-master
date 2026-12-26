@@ -1277,3 +1277,111 @@ Keep surfaces light and unboxed.
         bare_unrestricted = MINIMAL + OUTLINE
         errors = validate_markdown_text(bare_unrestricted, SCHEMA_DIR / "design_spec.schema.json", markdown_path=self.design)
         self.assertTrue(errors)
+
+    def test_reference_security_and_downstream_consumers_hardening(self) -> None:
+        from project_management.reconstruct_spec import _outline_titles
+        from project_utils import validate_outline_hyperlinks
+        from svg_quality.checker import SVGQualityChecker
+        from text_measure import _outline_candidates
+
+        # 1. Prefix lowercase (reference) heading cannot bypass a planned outline.
+        prefix_bypass = PLANNED.replace(
+            "## IX. Content Outline",
+            "## IX. Content Outline (reference)\n\n## IX. Content Outline",
+        )
+        self.assertTrue(validate_markdown_text(prefix_bypass, SCHEMA_DIR / "design_spec.schema.json", markdown_path=self.design))
+        self.design.write_text(prefix_bypass, encoding="utf-8")
+        with self.assertRaises(ValueError):
+            compile_lock(self.project)
+
+        # 2. Illegal (Reference) on reserved §VIII / §XI / ## Forbidden (user) are rejected.
+        for bad_section in (
+            "\n## VIII. Image Resource List (Reference)\n| Filename | Content | Crop Policy | Acquire Via | Status |\n| --- | --- | --- | --- | --- |\n| a.png | X | no-crop | user | Existing |\n",
+            "\n## XI. Prohibitions (Reference)\n- No logos (user)\n",
+            "\n## Forbidden (user)\n- No logos (user)\n",
+        ):
+            with self.subTest(bad_section=bad_section.splitlines()[1]):
+                cand = MINIMAL + bad_section
+                self.assertTrue(validate_markdown_text(cand, SCHEMA_DIR / "design_spec.schema.json", markdown_path=self.design))
+                self.design.write_text(cand, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    compile_lock(self.project)
+
+        # 3. Planned Slide block cannot contain a nested (Reference) subheading.
+        nested_ref = PLANNED.replace(
+            "#### Slide 01 - Heading",
+            "#### Slide 01 - Heading\n##### Scratch (Reference)",
+        )
+        self.assertTrue(validate_markdown_text(nested_ref, SCHEMA_DIR / "design_spec.schema.json", markdown_path=self.design))
+
+        # 4. Unrestricted Reference §IX: Slide blocks outside §IX still conflict; fenced YAML does not;
+        #    Images (binding) inside Reference §IX is rejected; hyperlinks/reconstruct/text_measure ignore Reference §IX.
+        outside_slide = MINIMAL + "\n## V. Layout Principles\n#### Slide 03 - Stray\n\n## IX. Content Outline (Reference)\n"
+        self.assertTrue(validate_markdown_text(outside_slide, SCHEMA_DIR / "design_spec.schema.json", markdown_path=self.design))
+
+        fenced_yaml = (
+            MINIMAL
+            + "\n## IX. Content Outline (Reference)\n```yaml\n- mode: structured\n```\n"
+            + "#### Slide 01 - Working Title\n- **Audience move**: Notice scope.\n- **Relationships**: none\n"
+            + "- **Content**: Hello world example\n"
+        )
+        self.design.write_text(fenced_yaml, encoding="utf-8")
+        compile_lock(self.project)
+        self.assertEqual(validate_project_artifacts(self.project), ([], []))
+        self.assertEqual(_outline_titles(fenced_yaml), {})
+        self.assertEqual(_outline_candidates(self.design, {"body"}), {"body": []})
+        # Adding a legitimate hyperlink on SVG passes validate_outline_hyperlinks under Reference §IX.
+        linked_svg = PAGE.replace("</svg>", '<a href="https://example.org"><text x="80" y="380">Ref</text></a></svg>')
+        (self.project / "svg_output" / "01_cover.svg").write_text(linked_svg, encoding="utf-8")
+        self.assertEqual(validate_outline_hyperlinks(self.project), [])
+        self.assertEqual(SVGQualityChecker._extract_binding_outline_images(fenced_yaml), {})
+
+        binding_in_ref = fenced_yaml + "- **Images (binding)**: x.png\n"
+        self.assertTrue(validate_markdown_text(binding_in_ref, SCHEMA_DIR / "design_spec.schema.json", markdown_path=self.design))
+
+        # 5. CommonMark closing ATX hashes on (Reference) headings stay non-binding.
+        closing_hashes = MINIMAL + """
+## III. Visual Theme (Reference) ##
+### Color Scheme (Reference) ###
+| Role | HEX | Purpose |
+| --- | --- | --- |
+| Background | #F4F6EE | Canvas |
+| Accent | #A64620 | Highlight |
+"""
+        self.design.write_text(closing_hashes, encoding="utf-8")
+        compile_lock(self.project)
+        self.assertNotIn("colors", parse_spec_lock(self.lock))
+        self.assertEqual(validate_project_artifacts(self.project), ([], []))
+
+        # 6. update_spec.py never mutates tables or stacks inside (Reference) subsections.
+        mixed = MINIMAL + """
+## III. Visual Theme
+### Color Scheme
+| Role | HEX | Purpose |
+| --- | --- | --- |
+| Background | #F4F6EE | Canvas |
+| Accent | #A64620 | Locked accent |
+
+### Alternate (Reference)
+| Role | HEX | Purpose |
+| --- | --- | --- |
+| Accent | #A64620 | Reference accent |
+
+## IV. Typography System
+- **Title stack**: Georgia, serif
+- **Body stack**: Arial, sans-serif
+### Reference Scale (Reference)
+| Purpose | Font Family | Anchor Size (px) |
+| --- | --- | ---: |
+| Caption | Arial, sans-serif | 16 |
+"""
+        (self.project / "svg_output" / "01_cover.svg").write_text(PAGE, encoding="utf-8")
+        self.design.write_text(mixed, encoding="utf-8")
+        compile_lock(self.project)
+        _cli("update_spec.py", self.project, "accent=#223344")
+        _cli("update_spec.py", self.project, "typography.font_family=Verdana")
+        updated = self.design.read_text(encoding="utf-8")
+        self.assertIn("| Accent | #223344 | Locked accent |", updated)
+        self.assertIn("| Accent | #A64620 | Reference accent |", updated)
+        self.assertIn("- **Body stack**: Verdana", updated)
+        self.assertIn("| Caption | Arial, sans-serif | 16 |", updated)

@@ -29,10 +29,13 @@ SLIDE_HEADING_RE = re.compile(
 )
 _HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*)|[ \t]*)$")
 _SUBHEADING_RE = re.compile(r"^ {0,3}(#{3,6})[ \t]+(.+?)[ \t]*$")
+_CLOSING_HASHES_RE = re.compile(r"[ \t]+#+[ \t]*$")
 _FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _SECTION_RE = re.compile(r"^([IVXLCDM]+)\.(?:[ \t]|$)", re.IGNORECASE)
 _REFERENCE_HEADING_RE = re.compile(r"\(reference\)[ \t]*$", re.IGNORECASE)
 _TRAILING_SPACE_RE = re.compile(r"[ \t\r\n]*$")
+
+REFERENCE_ALLOWED_SECTIONS = frozenset({"III", "IV", "V", "VI", "VII", "IX", "X"})
 
 
 TEMPLATE_SPEC_NAME_RE = re.compile(
@@ -190,9 +193,15 @@ def outline_mode(text: str) -> str:
     return project_information(text).get("Outline Mode", "planned")
 
 
+def strip_closing_hashes(title: str) -> str:
+    """Remove optional CommonMark closing ATX hashes from heading text."""
+    return _CLOSING_HASHES_RE.sub("", title.strip()).strip()
+
+
 def is_reference_heading(line: str) -> bool:
     """Return whether a Markdown heading carries the non-binding (Reference) tag."""
-    return bool(_REFERENCE_HEADING_RE.search(line.strip()))
+    text = line.lstrip(" ").lstrip("#").strip()
+    return bool(_REFERENCE_HEADING_RE.search(strip_closing_hashes(text)))
 
 
 def strip_reference_subsections(body: str) -> str:
@@ -238,7 +247,7 @@ def split_spec_blocks(text: str) -> SpecBlocks:
     section = ""
     part_number = 0
     for offset, level, line in markdown_headings(text):
-        title = line.lstrip(" ").lstrip("#").strip()
+        title = strip_closing_hashes(line.lstrip(" ").lstrip("#").strip())
         if level == 2:
             match = _SECTION_RE.match(title)
             section = match[1].upper() if match else title

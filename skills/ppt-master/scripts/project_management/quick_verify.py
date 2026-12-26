@@ -340,6 +340,12 @@ def _json_receipt(summary: dict) -> str:
     if len(references) > 1 and over_budget():
         del references[1:]
         mark_truncated()
+    framing = checker.get("framing")
+    if isinstance(framing, dict) and framing.get("repeated_panel_pages"):
+        trim(framing["repeated_panel_pages"], 1)
+        if over_budget():
+            framing.pop("repeated_panel_pages", None)
+            mark_truncated()
     for entry in reversed(warnings):
         trim(entry.get("files") or [], 1)
     trim((summary.get("delivery") or {}).get("wraps") or [], 1)
@@ -352,6 +358,9 @@ def _json_receipt(summary: dict) -> str:
         if key in typography and over_budget():
             del typography[key]
             mark_truncated()
+    if over_budget() and "framing" in checker:
+        checker.pop("framing", None)
+        mark_truncated()
     if over_budget() and (effects := summary.get("unpreviewed_effects")):
         effects_trimmed = False
         for name, ids in effects["pages"].items():

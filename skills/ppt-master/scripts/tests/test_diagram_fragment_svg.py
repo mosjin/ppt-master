@@ -2818,3 +2818,30 @@ class DiagramFragmentTests(unittest.TestCase):
                     self.assertNotEqual(rect.get("fill"), "none")
                     w, h = float(rect.get("width")), float(rect.get("height"))
                     self.assertLessEqual(min(w, h), 8.0)
+                # Frameless top-rule/left-accent connectors must not snap onto the 4px stripe.
+                for cxn in root.findall(".//*[@data-pptx-object='connector']"):
+                    self.assertIsNone(cxn.get("data-pptx-start-shape-id"))
+                    self.assertIsNone(cxn.get("data-pptx-end-shape-id"))
+                # Verify real DrawingML export contains no solid backplate fill for open nodes.
+                xml = self._export(root)
+                self.assertEqual(len(xml.findall(".//{*}cxnSp/{*}nvCxnSpPr/{*}cNvCxnSpPr/{*}stCxn")), 0)
+                self.assertEqual(len(xml.findall(".//{*}cxnSp/{*}nvCxnSpPr/{*}cNvCxnSpPr/{*}endCxn")), 0)
+
+    def test_fill_none_rejected_cleanly_on_solid_structural_and_pyramid_variants(self) -> None:
+        from diagram_layout.spec import parse_spec
+
+        for kwargs in (
+            dict(kind="sequence", variant="zigzag-diamonds", item_style="top-rule"),
+            dict(kind="sequence", variant="roadmap", item_style="top-rule"),
+            dict(kind="sequence", variant="ascending-steps", item_style="left-accent"),
+            dict(kind="pyramid", item_style="top-rule"),
+        ):
+            with self.subTest(**kwargs):
+                raw = _spec(
+                    **kwargs,
+                    nodes=[dict(id=k, title=f"Step {k}", body="Copy", fill="none") for k in "ABC"],
+                )
+                if kwargs["kind"] == "pyramid":
+                    raw.pop("variant", None)
+                with self.assertRaisesRegex(ValueError, "fill: 'none' requires"):
+                    parse_spec(raw)
