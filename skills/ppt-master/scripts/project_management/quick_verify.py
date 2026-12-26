@@ -29,7 +29,7 @@ from slide_roster import discover_slide_svgs
 from svg_to_pptx.animation_config import resolve_animation_config_source
 from svg_to_pptx.pptx_package.export_artifacts import DRAFT, REPORT
 from svg_to_pptx.pptx_package.playback_options import add_playback_arguments
-from svg_xml import BOOLEAN_ATTR, COMPONENT_ATTR, MERMAID_ATTR
+from svg_xml import BOOLEAN_ATTR, COMPONENT_ATTR, DIAGRAM_ATTR, MERMAID_ATTR, VISUAL_SPEC_ATTR
 
 from .commands import script_command
 from .paths import REPO_ROOT, SCRIPTS_DIR
@@ -41,7 +41,8 @@ _EXPANDERS = {
     BOOLEAN_ATTR: "shape_boolean_svg",
     "data-pptx-preset": "preset_shape_svg",
     MERMAID_ATTR: "mermaid_to_svg",
-    "data-pptx-visual-spec": "data_visual_svg",
+    DIAGRAM_ATTR: "diagram_fragment_svg",
+    VISUAL_SPEC_ATTR: "data_visual_svg",
 }
 _UNPREVIEWED = {
     **{PICTURE_CONTROLS[key]: key for key in ("camera", "reflection", "bevel", "soft_edge")},
@@ -346,6 +347,10 @@ def _json_receipt(summary: dict) -> str:
         if over_budget():
             framing.pop("repeated_panel_pages", None)
             mark_truncated()
+    # Observations must never displace a diagnostic or a delivery field.
+    if over_budget() and "framing" in checker:
+        checker.pop("framing")
+        mark_truncated()
     for entry in reversed(warnings):
         trim(entry.get("files") or [], 1)
     trim((summary.get("delivery") or {}).get("wraps") or [], 1)
@@ -358,9 +363,6 @@ def _json_receipt(summary: dict) -> str:
         if key in typography and over_budget():
             del typography[key]
             mark_truncated()
-    if over_budget() and "framing" in checker:
-        checker.pop("framing", None)
-        mark_truncated()
     if over_budget() and (effects := summary.get("unpreviewed_effects")):
         effects_trimmed = False
         for name, ids in effects["pages"].items():
@@ -434,6 +436,9 @@ def _check(project: Path, summary: dict, mode_flags: tuple[str, ...]) -> None:
             "enclosed_text_pct": framing.get("enclosed_text_pct", 0.0),
             "shared_rules": framing.get("shared_rules", 0),
             "edge_bleed_photos": framing.get("edge_bleed_photos", 0),
+            "content_pages": framing.get("content_pages", 0),
+            "shared_top_header_pages": framing.get("shared_top_header_pages", 0),
+            "non_rect_visual_pages": framing.get("non_rect_visual_pages", 0),
         }
         repeated = framing.get("repeated_panel_pages") or []
         if repeated:

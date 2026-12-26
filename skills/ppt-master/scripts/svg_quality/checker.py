@@ -62,10 +62,13 @@ from svg_xml import (
     BOOLEAN_FIX,
     COMPONENT_ATTR,
     COMPONENT_FIX,
+    DIAGRAM_ATTR,
+    DIAGRAM_FIX,
     MERMAID_ATTR,
     MERMAID_FIX,
     boolean_stubs,
     component_stubs,
+    diagram_stubs,
     mermaid_stubs,
     is_svg_element,
 )
@@ -6360,7 +6363,8 @@ class SVGQualityChecker:
         exempt_attrs = (
             'data-pptx-visual-spec',
             'data-pptx-mermaid',
-            'data-pptx-diagram',
+            DIAGRAM_ATTR,
+            DIAGRAM_ATTR + '-expanded',
             'data-pptx-connector',
             'data-pptx-component',
             'data-pptx-icon',
@@ -6499,7 +6503,8 @@ class SVGQualityChecker:
         exempt_attrs = (
             'data-pptx-visual-spec',
             'data-pptx-mermaid',
-            'data-pptx-diagram',
+            DIAGRAM_ATTR,
+            DIAGRAM_ATTR + '-expanded',
             'data-pptx-connector',
             'data-pptx-component',
             'data-pptx-icon',
@@ -6838,8 +6843,8 @@ class SVGQualityChecker:
             graphic = (
                 native or diagram or role in {'chart', 'table', 'diagram'} or name.endswith('-chartarea')
                 or node.get(SEMANTIC_OBJECT_ATTRIBUTE) == SEMANTIC_TABLE_KIND
-                or any(key in node.attrib for key in ('data-pptx-visual-spec', 'data-pptx-diagram',
-                                                      'data-pptx-mermaid', 'data-pptx-component'))
+                or any(key in node.attrib for key in ('data-pptx-visual-spec', DIAGRAM_ATTR,
+                                                      DIAGRAM_ATTR + '-expanded', MERMAID_ATTR, COMPONENT_ATTR))
             )
             decoration = role == 'decoration' and (tag in {'rect', 'line', 'path', 'polyline'} or bool(preset))
             if not graphic and not decoration and tag != 'image' and cls._container_exempt(node):
@@ -8037,6 +8042,7 @@ class SVGQualityChecker:
         for stubs, attr, rule, fix in (
             (component_stubs, COMPONENT_ATTR, 'unexpanded_component', COMPONENT_FIX),
             (mermaid_stubs, MERMAID_ATTR, 'unexpanded_mermaid', MERMAID_FIX),
+            (diagram_stubs, DIAGRAM_ATTR, 'unexpanded_diagram', DIAGRAM_FIX),
             (boolean_stubs, BOOLEAN_ATTR, 'unexpanded_boolean', BOOLEAN_FIX),
         ):
             for elem in stubs(root):
@@ -13589,7 +13595,9 @@ class SVGQualityChecker:
                 f"enclosed text {framing['enclosed_text_pct']}% | "
                 f"repeated-panel pages {rep} | "
                 f"shared rules {framing['shared_rules']} | "
-                f"edge-bleed photos {framing['edge_bleed_photos']}"
+                f"edge-bleed photos {framing['edge_bleed_photos']} | "
+                f"shared top header {framing['shared_top_header_pages']}/{framing['content_pages']} content pages | "
+                f"non-rectangular visual pages {framing['non_rect_visual_pages']}"
             )
         pages_with = receipt['pages_with']
         if totals['image_placements']:

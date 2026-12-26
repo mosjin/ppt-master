@@ -2,8 +2,8 @@
 """
 PPT Master - Objective Framing Telemetry
 
-Measure factual panel, stroked-container, enclosed-text, shared-rule, and
-edge-bleed photo counts per slide for the informational [CARRIERS] receipt.
+Measure panels, enclosed text, shared rules, edge-bleed photos, headline
+positions and non-rectangular visuals for the informational [CARRIERS] receipt.
 Produces observations only (no warnings, errors, or subjective quotas).
 
 Usage:
@@ -22,11 +22,22 @@ from collections import deque
 import re
 from xml.etree import ElementTree as ET
 
+from svg_to_pptx.drawingml.paths import (
+    _clip_curve_bounds,
+    normalize_path_commands,
+    parse_svg_path,
+    svg_path_to_absolute,
+)
 from svg_to_pptx.drawingml.utils import (
     IDENTITY_MATRIX,
     accumulated_transform_matrix,
+    parse_inline_style,
+    resolve_project_radii,
     transform_point,
 )
+from svg_to_pptx.native_objects.marker_common import _element_local_bbox
+from svg_to_pptx.semantic_markers import is_static_page_frame
+from svg_xml import BOOLEAN_ATTR
 
 from .xml_support import local_name
 
@@ -41,6 +52,7 @@ _IGNORED_SUBTREE_TAGS = frozenset({
     "symbol",
 })
 
+_NON_RECT_SHAPES = frozenset({"circle", "ellipse", "polygon", "path"})
 _RECT_LIKE_PRESETS = frozenset({
     "rect",
     "roundRect",
@@ -70,18 +82,7 @@ def _parse_float(raw: str | None) -> float | None:
 
 
 def _inline_style(element: ET.Element) -> dict[str, str]:
-    raw = element.get("style") or ""
-    if not raw:
-        return {}
-    out: dict[str, str] = {}
-    for chunk in raw.split(";"):
-        if ":" not in chunk:
-            continue
-        key, val = chunk.split(":", 1)
-        k = key.strip().lower()
-        if k:
-            out[k] = val.strip()
-    return out
+    return parse_inline_style(element.get("style"))
 
 
 def _effective_attr(
@@ -110,17 +111,19 @@ def _is_hidden_or_non_visual(
     parent_by_id: dict[int, ET.Element],
 ) -> bool:
     cur: ET.Element | None = element
-    while cur is not None and cur is not root:
-        if local_name(cur).casefold() in _IGNORED_SUBTREE_TAGS:
+    while cur is not None:
+        if cur is not root and local_name(cur).casefold() in _IGNORED_SUBTREE_TAGS:
             return True
         styles = _inline_style(cur)
         if (styles.get("display") or cur.get("display") or "").strip().lower() == "none":
             return True
-        if (styles.get("visibility") or cur.get("visibility") or "").strip().lower() == "hidden":
+        if (styles.get("visibility") or cur.get("visibility") or "").strip().lower() in {"hidden", "collapse"}:
             return True
         op = _parse_float(styles.get("opacity") or cur.get("opacity"))
         if op is not None and op <= 0:
             return True
+        if cur is root:
+            break
         cur = parent_by_id.get(id(cur))
     return False
 
@@ -200,10 +203,8 @@ def _has_visible_fill(
     parent_by_id: dict[int, ET.Element],
 ) -> bool:
     fill = _effective_attr(element, "fill", parent_by_id, root)
-    if fill is None:
-        # SVG default fill is black unless inherited fill="none".
-        return True
-    if not _is_visible_paint(fill):
+    # The default black fill still respects inherited fill-opacity.
+    if fill is not None and not _is_visible_paint(fill):
         return False
     fo = _parse_float(_effective_attr(element, "fill-opacity", parent_by_id, root))
     if fo is not None and fo <= 0:
@@ -266,55 +267,91 @@ def _intersect_boxes(
     return x1, y1, x2 - x1, y2 - y1
 
 
-def _clip_rect_map(root: ET.Element) -> dict[str, tuple[float, float, float, float]]:
-    """Index simple rectangular <clipPath> definitions by id."""
-    clips: dict[str, tuple[float, float, float, float]] = {}
+def _local_box(elem: ET.Element) -> tuple[float, float, float, float] | None:
+    """Reuse the exporter's shape bounds. Geometry validation owns malformed inputs."""
+    try:
+        if local_name(elem) == "path":
+            # Use actual curve extrema even when the optional Skia engine is absent.
+            commands = normalize_path_commands(svg_path_to_absolute(parse_svg_path(elem.get("d", ""))))
+            bounds = _clip_curve_bounds(commands) if commands else None
+        else:
+            bounds = _element_local_bbox(elem)
+    except (ValueError, RuntimeError, ArithmeticError):
+        return None
+    if bounds is None:
+        return None
+    x, y, right, bottom = bounds
+    return x, y, right - x, bottom - y
+
+
+def _clip_map(root: ET.Element, parent_by_id: dict[int, ET.Element]) -> dict:
+    """Index clip bounds and contour types independently of their use order."""
+    clips = {}
     for elem in root.iter():
         if local_name(elem).casefold() != "clippath":
             continue
         cid = (elem.get("id") or "").strip()
         if not cid:
             continue
-        rects = [c for c in elem if local_name(c).casefold() == "rect"]
-        if len(rects) != 1 or len(list(elem)) != 1:
+        shapes = [
+            c for c in elem if (local_name(c) in _NON_RECT_SHAPES or local_name(c) == "rect")
+            and not _is_hidden_or_non_visual(c, elem, parent_by_id)
+        ]
+        if len(shapes) != 1:
             continue
-        rect = rects[0]
-        rw = _parse_float(rect.get("width")) or 0.0
-        rh = _parse_float(rect.get("height")) or 0.0
-        if rw <= 0 or rh <= 0:
+        shape = shapes[0]
+        box = _local_box(shape)
+        if not box or min(box[2:]) <= 0:
             continue
-        rx = _parse_float(rect.get("x")) or 0.0
-        ry = _parse_float(rect.get("y")) or 0.0
-        clips[cid] = (rx, ry, rw, rh)
+        try:
+            shaped = local_name(shape) != "rect" or min(resolve_project_radii(shape)) > 0
+        except ValueError:
+            continue
+        relative = elem.get("clipPathUnits") == "objectBoundingBox"
+        clips[cid] = _transform_box(box, _safe_matrix(shape, parent_by_id)), shaped, relative
     return clips
 
 
-def _effective_image_box(
+def _effective_box(
     elem: ET.Element,
     root: ET.Element,
     parent_by_id: dict[int, ET.Element],
-    clip_rects: dict[str, tuple[float, float, float, float]],
-) -> tuple[float, float, float, float] | None:
-    """Resolve an <image> bounding box in slide coordinates, intersecting ancestor clips."""
-    ix = _parse_float(elem.get("x")) or 0.0
-    iy = _parse_float(elem.get("y")) or 0.0
-    iw = _parse_float(elem.get("width")) or 0.0
-    ih = _parse_float(elem.get("height")) or 0.0
-    if iw <= 0 or ih <= 0:
-        return None
-    box: tuple[float, float, float, float] | None = _transform_box(
-        (ix, iy, iw, ih), _safe_matrix(elem, parent_by_id),
-    )
+    clips: dict,
+) -> tuple[tuple[float, float, float, float] | None, bool]:
+    """Measure the slide-space box and any non-rectangular clip actually applied."""
+    local = _local_box(elem)
+    if local is None:
+        return None, False
+    box = _transform_box(local, _safe_matrix(elem, parent_by_id))
+    shaped = False
     cur: ET.Element | None = elem
     while cur is not None and cur is not root and box is not None:
         clip_raw = _inline_style(cur).get("clip-path") or cur.get("clip-path") or ""
         if match := _CLIP_URL_RE.search(clip_raw):
-            clip_box = clip_rects.get(match.group(1))
-            if clip_box is not None:
+            clip = clips.get(match.group(1).strip())
+            if clip is not None:
+                clip_box, non_rect, relative = clip
+                if relative:
+                    x, y, w, h = local
+                    cx, cy, cw, ch = clip_box
+                    clip_box = x + cx * w, y + cy * h, cw * w, ch * h
+                shaped |= non_rect
                 clip_page = _transform_box(clip_box, _safe_matrix(cur, parent_by_id))
                 box = _intersect_boxes(box, clip_page)
         cur = parent_by_id.get(id(cur))
-    return box
+    return box, shaped
+
+
+def _is_frame_or_preset(elem: ET.Element, parent_by_id: dict[int, ET.Element]) -> bool:
+    """Exclude page chrome and fallback paths that merely preview native presets."""
+    cur: ET.Element | None = elem
+    while cur is not None:
+        if cur.get("data-pptx-prst") or is_static_page_frame(
+            cur.get("data-pptx-role"), cur.get("data-pptx-placeholder"),
+        ):
+            return True
+        cur = parent_by_id.get(id(cur))
+    return False
 
 
 def _connector_target_ids(root: ET.Element) -> set[str]:
@@ -396,10 +433,11 @@ def analyze_page_framing(
     min_dim = min(vw, vh)
     target_ids = _connector_target_ids(root)
     active_triggers = set(trigger_ids or ())
-    clip_rects = _clip_rect_map(root)
+    clips = _clip_map(root, parent_by_id)
 
     # 1. Collect ordinary prose text anchors outside native replacement subtrees.
     text_anchors: list[tuple[float, float]] = []
+    headlines: list[tuple[float, float, float]] = []
     for elem in root.iter():
         if elem is root or _is_hidden_or_non_visual(elem, root, parent_by_id):
             continue
@@ -410,12 +448,19 @@ def analyze_page_framing(
         content = "".join(elem.itertext()).strip()
         if not content:
             continue
-        tx = _parse_float(elem.get("x"))
-        ty = _parse_float(elem.get("y"))
+        tx = _parse_float(elem.get("x", "0"))
+        ty = _parse_float(elem.get("y", "0"))
         if tx is None or ty is None:
             continue
         px, py = transform_point(_safe_matrix(elem, parent_by_id), tx, ty)
         text_anchors.append((px, py))
+        font_size = _parse_float(_effective_attr(elem, "font-size", parent_by_id, root))
+        if (
+            font_size is not None and font_size >= 24
+            and vx <= px <= vx + vw and vy <= py <= vy + 0.25 * vh
+            and (_has_visible_fill(elem, root, parent_by_id) or _has_visible_stroke(elem, root, parent_by_id))
+        ):
+            headlines.append((-font_size, py, px))
 
     # 2. Collect visible mid-size rectangular panels outside native objects.
     content_boxes: list[tuple[float, float, float, float]] = []
@@ -539,19 +584,43 @@ def analyze_page_framing(
             continue
         shared_rules += 1
 
-    # 6. Edge-bleed photos (visible cropped bbox touching at least one canvas edge within 2 px).
+    # 6. Edge-bleed photos, visible apertures, Boolean compositions and freeform geometry.
     edge_bleed_photos = 0
+    non_rect_visual = False
     for elem in root.iter():
-        if elem is root or _is_hidden_or_non_visual(elem, root, parent_by_id):
+        tag = local_name(elem)
+        boolean = BOOLEAN_ATTR in elem.attrib or BOOLEAN_ATTR + "-expanded" in elem.attrib
+        if tag != "image" and non_rect_visual:
             continue
-        if local_name(elem) != "image":
+        if tag not in _NON_RECT_SHAPES and tag != "image" and not boolean and not (clips and tag == "rect"):
+            continue
+        if elem is root or _is_hidden_or_non_visual(elem, root, parent_by_id):
             continue
         if _in_native_object_subtree(elem, root, parent_by_id):
             continue
-        img_box = _effective_image_box(elem, root, parent_by_id, clip_rects)
-        if img_box is None:
+        if boolean:
+            non_rect_visual = True
             continue
-        ix, iy, iw, ih = img_box
+        if tag != "image" and not (
+            _has_visible_fill(elem, root, parent_by_id) or _has_visible_stroke(elem, root, parent_by_id)
+        ):
+            continue
+        box, shaped = _effective_box(elem, root, parent_by_id, clips)
+        if box is None:
+            continue
+        ix, iy, iw, ih = box
+        if ix + iw <= vx or iy + ih <= vy or ix >= vx + vw or iy >= vy + vh:
+            continue
+        if shaped:
+            non_rect_visual = True
+        if tag != "image":
+            if (
+                tag in _NON_RECT_SHAPES and max(iw, ih) >= 0.08 * min_dim
+                and not _is_frame_or_preset(elem, parent_by_id)
+                and (min(iw, ih) > 0 or _has_visible_stroke(elem, root, parent_by_id))
+            ):
+                non_rect_visual = True
+            continue
         touches_edge = (
             ix <= vx + 2.0
             or iy <= vy + 2.0
@@ -562,6 +631,9 @@ def analyze_page_framing(
             edge_bleed_photos += 1
 
     return {
+        "page_role": (root.get("data-pptx-page-role") or "").strip().lower(),
+        "top_header_y": min(headlines)[1] if headlines else None,
+        "non_rect_visual": non_rect_visual or edge_bleed_photos > 0,
         "content_panels": len(content_boxes),
         "stroked_panels": len(stroked_boxes),
         "repeated_panel_groups": repeated_groups,
@@ -575,11 +647,25 @@ def analyze_page_framing(
     }
 
 
+def _shared_top_header_pages(content: list[dict]) -> int:
+    """Find the largest set within 14 px of one common (possibly unobserved) center."""
+    ys = sorted(page["top_header_y"] for page in content if page.get("top_header_y") is not None)
+    left = best = 0
+    for right, y in enumerate(ys):
+        while y - ys[left] > 2 * 14:
+            left += 1
+        best = max(best, right - left + 1)
+    return best if best >= 2 else 0
+
+
 def summarize_deck_framing(page_entries: list[tuple[str, dict]]) -> dict:
     """Aggregate per-page framing observations across a partial or full deck."""
     pages = len(page_entries)
     if pages == 0:
         return {}
+    content = [
+        entry for _, entry in page_entries if entry.get("page_role") not in {"cover", "closing", "section"}
+    ]
     content_panels = sum(int(entry.get("content_panels", 0)) for _, entry in page_entries)
     stroked_panels = sum(int(entry.get("stroked_panels", 0)) for _, entry in page_entries)
     repeated_groups = sum(int(entry.get("repeated_panel_groups", 0)) for _, entry in page_entries)
@@ -594,6 +680,9 @@ def summarize_deck_framing(page_entries: list[tuple[str, dict]]) -> dict:
     ]
     return {
         "pages": pages,
+        "content_pages": len(content),
+        "shared_top_header_pages": _shared_top_header_pages(content),
+        "non_rect_visual_pages": sum(bool(entry.get("non_rect_visual")) for _, entry in page_entries),
         "content_panels": content_panels,
         "content_per_slide": round(content_panels / pages, 2),
         "stroked_panels": stroked_panels,

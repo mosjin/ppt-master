@@ -73,7 +73,10 @@ _SVG = (
     '<text x="80" y="120" font-size="40" fill="#182F42">Sales by region</text></g>'
     '<!-- <g data-pptx-component="unused"/> --></svg>'
 )
-_EXPANDERS = ["svg_components", "shape_boolean_svg", "preset_shape_svg", "mermaid_to_svg", "data_visual_svg"]
+_EXPANDERS = [
+    "svg_components", "shape_boolean_svg", "preset_shape_svg",
+    "mermaid_to_svg", "diagram_fragment_svg", "data_visual_svg",
+]
 _STEPS = {
     "expand": "preset_shape_svg", "checker": "svg_quality_checker", "notes": "total_md_split",
     "animations": "animation_config", "draft": "svg_to_pptx", "preview": "pptx_preview",
@@ -403,6 +406,35 @@ class QuickVerifyTests(unittest.TestCase):
             self.assertNotIn("ppt/notesSlides/notesSlide1.xml", archive.namelist())
             self.assertNotIn(b"<p:transition", archive.read("ppt/slides/slide1.xml"))
 
+    def test_real_inline_diagram_and_handwritten_icons_reach_drawingml(self) -> None:
+        icon = Path("icons/tabler-outline/compass.svg")
+        (self.project / icon).parent.mkdir(parents=True)
+        (self.project / icon).write_bytes((_SCRIPTS.parent / "templates" / icon).read_bytes())
+        body = (
+            '<g id="direction" data-pptx-bounds="850 60 60 60">'
+            '<use data-icon="tabler-outline/compass" x="850" y="60" width="60" height="60" '
+            'fill="#182F42" stroke-width="2"/></g>'
+            '<g id="flow" data-pptx-diagram="1" data-pptx-bounds="80 200 1000 360">'
+            '<metadata type="application/json">{"kind":"sequence","item_style":"card",'
+            '"theme":{"font_family":"Arial, sans-serif","title_size":24,"body_size":18,'
+            '"surface":"#F1F5F8","text":"#103145","accent":"#097E74",'
+            '"secondary_text":"#475568","border":"#557180"},'
+            '"nodes":[{"id":"east","title":"East","icon":"tabler-outline/compass"},'
+            '{"id":"west","title":"West"}]}</metadata></g>'
+        )
+        self.slide.write_text(_SVG.replace("</svg>", body + "</svg>"), encoding="utf-8")
+        result = self._json("--skip-preview", "--no-notes", "--no-animations")
+        self.assertEqual(result["expanded"], ["diagram_fragment_svg"])
+        self.assertEqual(result["checker"]["carriers"]["icons"], 2)
+        self.assertEqual(result["checker"]["framing"]["content_pages"], 0)
+        self.assertNotIn('data-pptx-diagram="1"', self.slide.read_text(encoding="utf-8"))
+        with zipfile.ZipFile(self.draft) as archive:
+            page = archive.read("ppt/slides/slide1.xml")
+            self.assertIn(b">East<", page)
+            self.assertIn(b">West<", page)
+            self.assertIn(b"<a:custGeom", page)
+            self.assertNotIn(b"<p:pic>", page)
+
     def test_real_checker_reports_blocker_and_never_exports(self) -> None:
         self.slide.write_text(_SVG.replace('x="80"', 'x="1800"'), encoding="utf-8")
         result = self._json(expected=1)
@@ -460,6 +492,7 @@ class QuickVerifyTests(unittest.TestCase):
         self.failure = None
         self.slide.write_text(
             '<svg><g data-pptx-visual-spec="1" data-pptx-boolean="x" data-pptx-component="x"/>'
+            '<g data-pptx-diagram="1"/>'
             '<image data-pptx-camera="perspectiveLeft"/>'
             '<g data-pptx-mermaid="1" data-pptx-preset="x" data-pptx-component="y"/></svg>', encoding="utf-8",
         )
@@ -471,20 +504,20 @@ class QuickVerifyTests(unittest.TestCase):
         self.assertEqual([Path(c[1]).stem for c in calls], _EXPANDERS + list(_STEPS.values())[1:])
         self.assertEqual(result["expanded"], _EXPANDERS)
         project = str(self.project)
-        for call in calls[:5]:
+        for call in calls[:len(_EXPANDERS)]:
             self.assertEqual(call[2:], ["expand", project])
-        self.assertEqual(calls[5][2:], [project, "--quick-generate", "--canonical-authoring",
-                                        "--stage", "final", "--receipt", "json"])
-        self.assertEqual(calls[6][2:], [project])
-        self.assertEqual(calls[7][2:], ["validate", project])
-        self.assertEqual(calls[8][2:], [project, "--quick-generate", "--draft", "--native-charts-and-tables",
-                                        "--reflow-text", "-a", "auto", "-t", "push",
-                                        "--image-sizing", "display"])
-        self.assertEqual(calls[9][2:], [str(self.draft), "--odp", "--json"])
-        self.assertEqual(calls[10][2:], [str(self.draft), "--receipt-out", str(self.receipt), "--json",
-                                         "--source-report", str(self.preview / "draft.report.json"),
-                                         "--pdf", str(self.preview / "draft.pdf"),
-                                         "--odp", str(self.preview / "draft.odp")])
+        checker, notes, motion, draft, preview, delivery = (call[2:] for call in calls[len(_EXPANDERS):])
+        self.assertEqual(checker, [project, "--quick-generate", "--canonical-authoring",
+                                   "--stage", "final", "--receipt", "json"])
+        self.assertEqual(notes, [project])
+        self.assertEqual(motion, ["validate", project])
+        self.assertEqual(draft, [project, "--quick-generate", "--draft", "--native-charts-and-tables",
+                                 "--reflow-text", "-a", "auto", "-t", "push", "--image-sizing", "display"])
+        self.assertEqual(preview, [str(self.draft), "--odp", "--json"])
+        self.assertEqual(delivery, [str(self.draft), "--receipt-out", str(self.receipt), "--json",
+                                    "--source-report", str(self.preview / "draft.report.json"),
+                                    "--pdf", str(self.preview / "draft.pdf"),
+                                    "--odp", str(self.preview / "draft.odp")])
         self.assertEqual(result["checker"]["warnings"], 2)
         self.assertEqual(result["postflight"]["status"], "passed-with-warnings")
         self.assertEqual(result["postflight"]["warning_categories"],
@@ -611,6 +644,7 @@ class QuickVerifyTests(unittest.TestCase):
         second = self.slide.with_name("02_extra.svg")
         second.write_text(
             '<svg><g data-pptx-component-source="badge" data-pptx-preset-expanded="rect"/>'
+            '<g data-pptx-diagram-expanded="sequence"/>'
             '<!-- <image data-pptx-reflection=".2"/> --><image data-pptx-inner-shadow="1"/>'
             '<text>data-pptx-boolean="union" data-pptx-camera</text></svg>', encoding="utf-8",
         )
@@ -1034,6 +1068,9 @@ class QuickVerifyTests(unittest.TestCase):
                     "enclosed_text_pct": 42.1,
                     "shared_rules": 6,
                     "edge_bleed_photos": 0,
+                    "content_pages": 9,
+                    "shared_top_header_pages": 5,
+                    "non_rect_visual_pages": 4,
                 },
             },
             "typography": {"p50_pt": 13.5},
@@ -1051,6 +1088,29 @@ class QuickVerifyTests(unittest.TestCase):
         self.assertEqual(framing["repeated_panel_pages"], ["05_canon.svg", "08_turning.svg"])
         self.assertEqual(framing["shared_rules"], 6)
         self.assertEqual(framing["edge_bleed_photos"], 0)
+        self.assertEqual(framing["content_pages"], 9)
+        self.assertEqual(framing["shared_top_header_pages"], 5)
+        self.assertEqual(framing["non_rect_visual_pages"], 4)
+
+    def test_framing_yields_to_all_warning_locations_before_samples_are_trimmed(self) -> None:
+        from project_management.quick_verify import _json_receipt
+
+        warnings = [{"rule": f"layout_{i}", "files": ["01.svg", "02.svg"]} for i in range(4)]
+        summary = {
+            "checker": {"warning_summary": warnings},
+            "postflight": {"status": "passed"}, "draft_pptx": "draft.pptx",
+            "contact_sheet": "contact.png", "publish_command": "--publish-draft",
+        }
+        summary["project"] = "长" * ((2360 - len(_json_receipt(summary))) // 3)
+        summary["checker"]["framing"] = {
+            "content_pages": 12, "shared_top_header_pages": 9, "non_rect_visual_pages": 4,
+        }
+        output = _json_receipt(summary)
+        self.assertLess(len(output.encode("utf-8")) + 1, 2400)
+        result = json.loads(output)
+        self.assertNotIn("framing", result["checker"])
+        self.assertEqual([len(w["files"]) for w in result["checker"]["warning_summary"]], [2] * 4)
+        self.assertTrue(result["truncated"])
 
     def test_framing_long_filenames_trim_before_warnings_and_publish_fields(self) -> None:
         from project_management.quick_verify import _json_receipt

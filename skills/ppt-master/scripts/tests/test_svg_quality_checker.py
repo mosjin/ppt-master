@@ -374,6 +374,22 @@ class ReleaseQualityReceiptTests(unittest.TestCase):
                 self.assertEqual(body, {11.2: 40})
                 self.assertEqual(authored_body, {11.25: 40})
 
+    def test_unexpanded_diagram_is_a_blocking_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / '01.svg'
+            page.write_text(
+                f'<svg xmlns="{SVG_NS}" viewBox="0 0 1280 720" data-pptx-page-role="content">'
+                '<g id="flow" data-pptx-bounds="80 120 960 360" data-pptx-diagram="1">'
+                '<metadata type="application/json">{"kind":"sequence"}</metadata></g></svg>',
+                encoding='utf-8',
+            )
+            result = SVGQualityChecker(quick_generate=True).check_file(str(page))
+            self.assertFalse(result['passed'])
+            issue, = [d for d in result['diagnostics'] if d['rule'] == 'unexpanded_diagram']
+            self.assertEqual((issue['severity'], issue['element_id']), ('error', 'flow'))
+            self.assertIn('data-pptx-diagram', issue['message'])
+            self.assertIn('diagram_fragment_svg.py expand', issue['fix_hint'])
+
     def test_flat_swiss_deck_has_no_visual_craft_warning(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp)
@@ -396,8 +412,29 @@ class ReleaseQualityReceiptTests(unittest.TestCase):
             carriers = report['carrier_receipt']
             self.assertEqual(carriers['pages'], 8)
             self.assertEqual(carriers['totals']['text_elements'], 8)
+            self.assertEqual(carriers['framing']['content_pages'], 8)
+            self.assertEqual(carriers['framing']['shared_top_header_pages'], 0)
+            self.assertEqual(carriers['framing']['non_rect_visual_pages'], 0)
             for key in ('image_placements', 'gradient_uses', 'filter_uses'):
                 self.assertEqual(carriers['totals'][key], 0, key)
+
+    def test_repeated_top_headers_are_reported_without_warnings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            pages = project / 'svg_output'
+            pages.mkdir()
+            for i in range(1, 9):
+                (pages / f'{i:02}.svg').write_text(
+                    f'<svg xmlns="{SVG_NS}" viewBox="0 0 1280 720" lang="en-US" '
+                    'data-pptx-page-role="content" font-family="Arial">'
+                    '<g id="title" data-pptx-bounds="72 40 1000 90">'
+                    f'<text x="80" y="95" font-size="32">Solar {i}</text></g></svg>',
+                    encoding='utf-8',
+                )
+            log = self._run_checker(project, '--quick-generate', '--stage', 'final')
+            self.assertIn('Files with warnings: 0', log)
+            self.assertIn('shared top header 8/8 content pages', log)
+            self.assertIn('non-rectangular visual pages 0', log)
 
     def test_compact_receipt_writes_exportable_report_and_keeps_early_separate(self) -> None:
         with tempfile.TemporaryDirectory(prefix="deck's receipt ") as tmp:
@@ -428,6 +465,9 @@ class ReleaseQualityReceiptTests(unittest.TestCase):
             self.assertNotIn('files', receipt)
             self.assertNotIn('diagnostics', receipt)
             self.assertEqual(receipt['carriers']['pages'], 1)
+            framing = receipt['carriers']['framing']
+            for name in ('content_pages', 'shared_top_header_pages', 'non_rect_visual_pages'):
+                self.assertEqual(framing[name], 0)
             self.assertEqual(receipt['warning_count'], payload['categories']['introduced']['count'])
             self.assertIsInstance(receipt['warning_summary'], list)
             self.assertEqual(
@@ -2682,8 +2722,104 @@ class AggregatedProjectErrorSummaryTests(unittest.TestCase):
             self.assertEqual(framing['repeated_panel_pages'], ['02_boxed.svg'])
             self.assertEqual(framing['shared_rules'], 2)
             self.assertEqual(framing['edge_bleed_photos'], 1)
+            self.assertEqual(framing['non_rect_visual_pages'], 1)
             self.assertGreater(framing['enclosed_text_pct'], 40.0)
             self.assertLess(framing['enclosed_text_pct'], 60.0)
+
+    def test_top_header_uses_transformed_anchors_and_ignores_invisible_and_native_text(self) -> None:
+        candidates = (
+            '<text x="60" y="20" font-size="24">Smaller</text>',
+            '<g transform="translate(0 40)" style="font-size:32px">'
+            '<text x="80" y="40" transform="scale(2)">Primary</text></g>',
+            '<text x="20" y="125" font-size="32">Later</text>',
+            '<text x="10" y="251" font-size="80">Below</text>',
+            '<text x="10" y="60" font-size="80" fill="none">Invisible</text>',
+            '<g data-pptx-replace-with="chart"><text x="10" y="50" font-size="80">Chart</text></g>',
+            '<defs><text x="10" y="50" font-size="80">Definition</text></defs>',
+        )
+        for order in (candidates, reversed(candidates)):
+            root = _parse_svg(''.join(order), 'data-pptx-page-role="toc"')
+            result = {'info': {}}
+            SVGQualityChecker()._record_carrier_receipt(root, result)
+            framing = result['info']['carrier_receipt']['framing']
+            self.assertEqual(framing['page_role'], 'toc')
+            self.assertEqual(framing['top_header_y'], 120)
+
+    def test_shared_headers_use_exact_common_center_window_only_on_content_pages(self) -> None:
+        from svg_quality.frame_density import summarize_deck_framing
+
+        entries = [
+            (str(i), {'page_role': role, 'top_header_y': y, 'non_rect_visual': i < 2})
+            for i, (role, y) in enumerate((
+                ('cover', 60), ('content', 24), ('section', 60), ('closing', 60),
+                ('content', 55), ('toc', 62), ('content', 81), ('content', 83),
+                ('content', 115), ('', None),
+            ))
+        ]
+        # [55, 83] has four headlines although no headline is at its center, 69.
+        for order in (entries, entries[::-1], entries[::2] + entries[1::2]):
+            summary = summarize_deck_framing(order)
+            self.assertEqual(summary['content_pages'], 7)
+            self.assertEqual(summary['shared_top_header_pages'], 4)
+            self.assertEqual(summary['non_rect_visual_pages'], 2)
+        self.assertEqual(summarize_deck_framing(entries[:4])['shared_top_header_pages'], 0)
+        self.assertEqual(summarize_deck_framing([entries[1], entries[6]])['shared_top_header_pages'], 0)
+
+    def test_non_rect_visual_counts_used_clips_and_visible_sufficiently_large_shapes(self) -> None:
+        from svg_quality.frame_density import analyze_page_framing
+
+        def measured(body: str) -> bool:
+            root = _parse_svg(body)
+            parents = {id(c): p for p in root.iter() for c in p}
+            return analyze_page_framing(root, parents, (0, 0, 1000, 1000))['non_rect_visual']
+
+        photo = '<image x="100" y="100" width="100" height="100" href="a.jpg"/>'
+        window = f'<g clip-path="url(#crop)">{photo}</g>'
+        self.assertTrue(measured(
+            '<defs><clipPath id="crop" clipPathUnits="objectBoundingBox">'
+            '<circle cx="0.5" cy="0.5" r="0.5"/></clipPath></defs>'
+            '<image x="100" y="100" width="100" height="100" href="a.jpg" clip-path="url(#crop)"/>'
+        ))
+        for contour in (
+            '<circle cx="150" cy="150" r="20"/>',
+            '<ellipse cx="150" cy="150" rx="20" ry="30"/>',
+            '<polygon points="100,100 160,180 100,160"/>',
+            '<path d="M100 100h70v70Z"/>',
+            '<rect x="100" y="100" width="80" height="80" rx="4"/>',
+        ):
+            with self.subTest(contour=contour):
+                defs = f'<defs><clipPath id="crop">{contour}</clipPath></defs>'
+                self.assertTrue(measured(window + defs))
+                self.assertFalse(measured(defs + photo))
+                self.assertFalse(measured(defs + f'<g display="none">{window}</g>'))
+
+        circle = '<circle cx="200" cy="200" r="40"/>'
+        for body in (
+            circle,
+            '<ellipse cx="200" cy="200" rx="45" ry="20"/>',
+            '<polygon points="100,100 190,120 120,140"/>',
+            '<path transform="scale(2)" d="M100 100h40v20Z"/>',
+            '<g data-pptx-boolean="{}"/>',
+            '<g data-pptx-boolean-expanded="subtract"><path d="M100 100h10v10Z"/></g>',
+        ):
+            with self.subTest(body=body):
+                self.assertTrue(measured(body))
+        for body in (
+            f'<g transform="scale(0.99)">{circle}</g>',
+            f'<g style="opacity:0">{circle}</g>',
+            f'<g transform="translate(-300 0)">{circle}</g>',
+            f'<g fill="none" stroke="#ABC" stroke-opacity="0">{circle}</g>',
+            f'<g fill-opacity="0">{circle}</g>',
+            f'<g data-pptx-role="decoration">{circle}</g>',
+            f'<g data-pptx-native="table">{circle}</g>',
+            f'<g data-pptx-prst="ellipse">{circle}</g>',
+            # Controls span 100 px but the visible curve spans only 75 px.
+            '<path d="M100 100C200 100 200 120 100 120Z"/>',
+            '<path d="bad data"/>',
+            '<defs><clipPath id="crop"><rect x="100" y="100" width="80" height="80"/></clipPath></defs>' + window,
+        ):
+            with self.subTest(body=body):
+                self.assertFalse(measured(body))
 
     def test_frame_density_respects_real_attrs_transforms_clips_and_order_invariance(self) -> None:
         import xml.etree.ElementTree as ET
