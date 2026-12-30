@@ -14,7 +14,7 @@ AI 生成原生可编辑 PPTX 的工具 fork（真实 PowerPoint 形状、非图
 
 ## 关系
 
-- 与 mosjin 其他工作仓**无代码依赖**：只向上游 hugohe3/ppt-master 同步，独立使用。本仓被排除在仓群「全部 fork 每天 `gh repo sync`」之外（走上面的专属流程）；为公有 fork，不进每天 GitHub→Gitee 备份范围（见 Easel 总图「仓群级同步与备份」）。
+- 与 mosjin 其他工作仓**无代码依赖**：只向上游 hugohe3/ppt-master 同步，独立使用。本仓被排除在仓群「全部 fork 每 3 天服务端同步」（2026-12-29 改定，原每天）之外，走上面的专属每天流程；为公有 fork，不进每天 GitHub→Gitee 备份范围（见 Easel 总图「仓群级同步与备份」）。
 
 ## 全景一句话
 
